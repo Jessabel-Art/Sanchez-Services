@@ -8,14 +8,18 @@ need the owner's explicit approval. Firebase stays fully intact until §5 is com
 | # | Decision | Default (unchanged until you decide) | Where it is set |
 |---|---|---|---|
 | D1 | Keep customers' existing Firebase passwords **or** everyone sets a new one via "Forgot password" | Reset required | `auth.firebase_scrypt` (+ import flag `--with-legacy-password-hashes`) |
-| D2 | Online change/cancel cut-off | 24 h (Terms of Service) | `business.client_change_cutoff_hours` |
-| D3 | Minimum notice for new online bookings | 12 h | `business.min_notice_hours` |
-| D4 | Deposit for returning clients (old site said none; old server always charged $50) | $50 for everyone | `business.returning_client_deposit_amount` (null = same, 0 = none) |
-| D5 | Deposit refundable if cancelled before the cut-off? (wording only — refunds are always a manual admin action) | "non-refundable" | `business.deposit_refund_policy` = `non_refundable` / `refundable_before_cutoff` |
+| D2 ✅ | Online change/cancel cut-off | 24 h (Terms of Service) | `business.client_change_cutoff_hours` |
+| D3 ✅ | Minimum notice for new online bookings | 12 h | `business.min_notice_hours` |
+| D4 ✅ | Deposit for returning clients (old site said none; old server always charged $50) | $50 for everyone | `business.returning_client_deposit_amount` (null = same, 0 = none) |
+| D5 ✅ | Deposit refundable if cancelled before the cut-off? (wording only — refunds are always a manual admin action) | "non-refundable" | `business.deposit_refund_policy` = `non_refundable` / `refundable_before_cutoff` |
 | D6 | Legacy "completed" bookings with no recorded payment | Left as shown in Firestore (balance due) and listed in the import report | import flag `--assume-completed-paid` (off) |
 | D7 | Card refunds return the credited amount; the card fee the client paid is not refunded | Fee not refunded | admin chooses the refund amount per payment |
 | D8 | Google sign-in on the new site | Off (accounts can still reset a password) | `auth.google.client_id` / `client_secret` (Google Cloud OAuth client) |
 | D9 | Sending mailbox and who receives admin alerts | Admins/owners in the database | `mail.*`, `business.admin_notification_emails` |
+
+✅ = decided (owner, Dec 2026): the booking system's current pricing and rules are the source of truth — 24 h change
+cut-off, 12 h minimum notice, $50 deposit for every online booking, non-refundable deposit wording. Marketing pages now
+read prices, durations and appointment times from the booking engine, so they cannot disagree with checkout.
 
 The Terms of Service page text is not changed automatically by any of these settings.
 

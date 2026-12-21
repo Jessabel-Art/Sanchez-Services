@@ -15,6 +15,7 @@ import ServicesPage from '@/pages/ServicesPage';
 import BookingPage from '@/pages/BookingPage';
 import ConfirmationPage from '@/pages/ConfirmationPage';
 import ContactPage from '@/pages/ContactPage';
+import NotFoundPage from "@/pages/NotFoundPage";
 import PrivacyPolicyPage from '@/pages/PrivacyPolicyPage';
 import TermsOfServicePage from '@/pages/TermsOfServicePage';
 import BrandStylePage from '@/pages/BrandStylePage';
@@ -149,7 +150,7 @@ function AppShell() {
           <Route path="/account" element={<Navigate to="/portal" replace />} />
 
           {/* Fallback */}
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </main>
 

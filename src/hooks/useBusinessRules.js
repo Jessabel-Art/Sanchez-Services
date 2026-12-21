@@ -33,3 +33,54 @@ export function depositPolicySentence(rules) {
     ? `Deposits are refunded if you cancel at least ${hours} hours before your appointment, or can be moved to a new date when you reschedule.`
     : `Deposits are non-refundable but can usually be transferred once to a new date if you reschedule with at least ${hours} hours’ notice.`;
 }
+
+/** "9:00 AM – 3:00 PM" style summaries of appointment start times, from business.slots (1 = Mon … 7 = Sun). */
+export function appointmentHours(rules) {
+  const slots = rules?.slots;
+  if (!slots) return null;
+  const fmt = (hm) => {
+    const [h, m] = hm.split(":").map(Number);
+    return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
+  };
+  const span = (d) => (slots[d]?.length ? `${fmt(slots[d][0])} – ${fmt(slots[d][slots[d].length - 1])}` : "Closed");
+  const weekdays = [1, 2, 3, 4, 5].map(span);
+  const out = [];
+  if (weekdays.every((x) => x === weekdays[0])) out.push({ label: "Mon–Fri", value: weekdays[0] });
+  else ["Mon", "Tue", "Wed", "Thu", "Fri"].forEach((l, i) => out.push({ label: l, value: weekdays[i] }));
+  out.push({ label: "Saturday", value: span(6) });
+  out.push({ label: "Sunday", value: span(7) });
+  return out;
+}
+
+let priceCache = null;
+/**
+ * Starting prices straight from the booking engine (POST /api/quote) so marketing copy can never
+ * disagree with what checkout charges: smallest home (1 bed / 1 bath) or 1,000 sq ft for offices.
+ */
+export function useStartingPrices(slugs) {
+  const [prices, setPrices] = useState(priceCache);
+  useEffect(() => {
+    if (priceCache) return undefined;
+    let alive = true;
+    Promise.all(
+      slugs.map((slug) =>
+        fetch("/api/quote", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify(slug === "office-cleaning" ? { serviceSlug: slug, sqft: 1000 } : { serviceSlug: slug, bedrooms: 1, bathrooms: 1 }),
+        })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((q) => [slug, q ? { total: q.totalPrice, hours: q.durationHours } : null])
+          .catch(() => [slug, null])
+      )
+    ).then((pairs) => {
+      priceCache = Object.fromEntries(pairs);
+      if (alive) setPrices(priceCache);
+    });
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return prices;
+}

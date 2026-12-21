@@ -1,5 +1,6 @@
 // src/components/sections/ContactSection.jsx
 import React, { useEffect, useRef, useState } from 'react';
+import { useBusinessRules, appointmentHours } from "@/hooks/useBusinessRules";
 import { useSearchParams } from 'react-router-dom';
 import { motion, useReducedMotion } from 'framer-motion';
 import { Card, CardContent } from '@/components/ui/card';
@@ -25,6 +26,7 @@ const BUSINESS_EMAIL = 'sanchezservices24@yahoo.com';
 const FORMSPREE_ENDPOINT = 'https://formspree.io/f/xdkpjajp';
 
 const ContactSection = () => {
+  const rules = useBusinessRules();
   const { toast } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const errorSummaryRef = useRef(null);
@@ -438,7 +440,7 @@ const ContactSection = () => {
 
           {/* Info card */}
           <div className="lg:col-span-5">
-            <div className="h-full bg-white p-4 sm:p-6 md:p-8 rounded-2xl shadow-md border border-plum/10 space-y-5 sm:space-y-6">
+            <div className="lg:sticky lg:top-28 bg-white p-4 sm:p-6 md:p-8 rounded-2xl shadow-md border border-plum/10 space-y-5 sm:space-y-6">
               <h3 className="text-xl sm:text-2xl font-bold text-plum">Contact Directly</h3>
 
               <div className="flex items-start gap-3 sm:gap-4">
@@ -470,9 +472,10 @@ const ContactSection = () => {
                   <Clock className="w-5 h-5 sm:w-6 sm:h-6 text-gold" />
                 </div>
                 <div>
-                  <p className="font-semibold text-sm sm:text-base text-plum">Business Hours</p>
-                  <p className="text-xs sm:text-sm text-plum/80">Mon–Fri: 8:00 AM – 3:00 PM</p>
-                  <p className="text-xs sm:text-sm text-plum/80">Sat: 9:00 AM – 2:00 PM</p>
+                  <p className="font-semibold text-sm sm:text-base text-plum">Appointment Times</p>
+                  {(appointmentHours(rules) || [{ label: "Mon–Fri", value: "9:00 AM – 3:00 PM" }, { label: "Saturday", value: "9:00 AM – 1:00 PM" }]).filter((h) => h.value !== "Closed").map((h) => (
+                    <p key={h.label} className="text-xs sm:text-sm text-plum/80">{h.label}: {h.value}</p>
+                  ))}
                   <p className="text-xs text-plum/60 mt-1">We typically reply within 24 hours.</p>
                 </div>
               </div>
@@ -495,8 +498,8 @@ const ContactSection = () => {
                 <div className="rounded-xl border border-gold/20 p-3 flex items-start gap-2">
                   <CalendarClock className="w-5 h-5 text-gold mt-0.5" />
                   <div>
-                    <p className="text-sm font-medium text-plum">48-Hour Cancellation</p>
-                    <p className="text-xs text-plum/70">Please give two days’ notice.</p>
+                    <p className="text-sm font-medium text-plum">24-Hour Cancellation</p>
+                    <p className="text-xs text-plum/70">Please give at least 24 hours’ notice.</p>
                   </div>
                 </div>
                 <div className="rounded-xl border border-gold/20 p-3 flex items-start gap-2">

@@ -309,11 +309,11 @@ export default function AppointmentsView({
       <CancellationPolicyCard cancellationWindowHours={cancellationWindowHours} />
 
       <Tabs defaultValue={defaultTab} className="w-full">
-      <TabsList className="bg-plum border border-plum/20 rounded-full p-1 mb-4">
+      <TabsList className="bg-plum border border-plum/20 rounded-full p-1 mb-4 w-full sm:w-auto grid grid-cols-2 sm:inline-flex h-auto">
         <TabsTrigger
           value="upcoming"
           className="
-            rounded-full text-xs sm:text-sm px-4 py-1.5
+            rounded-full text-xs sm:text-sm px-3 sm:px-4 py-1.5 whitespace-nowrap
             text-white/90
             data-[state=active]:bg-[#FDE7F3]
             data-[state=active]:!text-plum
@@ -321,13 +321,13 @@ export default function AppointmentsView({
             data-[state=active]:shadow
           "
         >
-          Upcoming Appointments
+          Upcoming<span className="hidden sm:inline">&nbsp;Appointments</span>
         </TabsTrigger>
 
         <TabsTrigger
           value="completed"
           className="
-            rounded-full text-xs sm:text-sm px-4 py-1.5
+            rounded-full text-xs sm:text-sm px-3 sm:px-4 py-1.5 whitespace-nowrap
             text-white/90
             data-[state=active]:bg-[#FDE7F3]
             data-[state=active]:!text-plum
@@ -335,7 +335,7 @@ export default function AppointmentsView({
             data-[state=active]:shadow
           "
         >
-          Completed Appointments
+          Completed<span className="hidden sm:inline">&nbsp;Appointments</span>
         </TabsTrigger>
       </TabsList>
 

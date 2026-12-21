@@ -12,6 +12,8 @@ const VIEW_TITLES = {
   dashboard: "Dashboard",
   bookings: "Bookings",
   calendar: "Calendar",
+  clients: "Clients",
+  payments: "Payments & Deposits",
   reviews: "Reviews",
   reports: "Reports",
   maintenance: "System status",

@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 
 import { SERVICES, ADD_ONS, FREQUENCIES } from "@/data/services";
+import { useBusinessRules, useStartingPrices, appointmentHours } from "@/hooks/useBusinessRules";
 
 // Per-service images (module imports)
 import residentialImg from "@/assets/images/residential-cleaning.jpeg";
@@ -47,9 +48,10 @@ const steps = [
 ];
 
 const serviceAreas = ["Rhode Island (statewide)", "Massachusetts (statewide)"];
-const hours = [
-  { label: "Mon–Fri", value: "8:00 AM – 3:00 PM" },
-  { label: "Saturday", value: "9:00 AM – 2:00 PM" },
+// Shown until the booking rules load; afterwards the real appointment start times are used.
+const fallbackHours = [
+  { label: "Mon–Fri", value: "9:00 AM – 3:00 PM" },
+  { label: "Saturday", value: "9:00 AM – 1:00 PM" },
   { label: "Sunday", value: "Closed" },
 ];
 
@@ -70,6 +72,9 @@ const fadeUp = (delay = 0, reduceMotion = false) => {
 };
 
 const ServicesPage = () => {
+  const rules = useBusinessRules();
+  const prices = useStartingPrices(SERVICES.map((x) => x.slug));
+  const hours = appointmentHours(rules) || fallbackHours;
   const reduceMotion = useReducedMotion();
 
   return (
@@ -175,7 +180,16 @@ const ServicesPage = () => {
                     </div>
                     <CardTitle className="text-lg sm:text-xl font-semibold text-plum">{svc.title}</CardTitle>
                     <p className="text-sm sm:text-base text-plum/60 font-medium">
-                      From ${svc.priceFrom} • <span className="text-plum/70">{svc.duration}</span>
+                      {prices?.[svc.slug] ? (
+                        <>
+                          From ${Math.round(prices[svc.slug].total)} •{" "}
+                          <span className="text-plum/70">
+                            ~{prices[svc.slug].hours} hrs {svc.slug === "office-cleaning" ? "per 1,000 sq ft" : "for 1 bed / 1 bath"}
+                          </span>
+                        </>
+                      ) : (
+                        <span className="text-plum/50">See your price instantly when you book</span>
+                      )}
                     </p>
                   </CardHeader>
 
@@ -232,20 +246,14 @@ const ServicesPage = () => {
         <div className="mt-8 sm:mt-10 rounded-xl sm:rounded-2xl bg-rose-50 border border-gold/20 p-4 sm:p-5 md:p-6 text-center">
           <p className="text-xs sm:text-sm md:text-base text-plum">
             <span className="font-semibold">Ways to save:</span>{" "}
-            {FREQUENCIES.filter((frequency) => frequency.discount > 0).map(
-              (frequency) => (
-                <React.Fragment key={frequency.id}>
-                  {frequency.name}{" "}
-                  <span className="font-semibold">
-                    {Math.round(frequency.discount * 100)}%
-                  </span>{" "}
-                  ·{" "}
-                </React.Fragment>
-              )
-            )}
-            <span className="font-semibold">First-time client discount</span> ·{" "}
-            <span className="font-semibold">Referral rewards</span> ·{" "}
-            <span className="font-semibold">Bundle packages</span>
+            {FREQUENCIES.filter((frequency) => frequency.discount > 0).map((frequency, i) => (
+              <React.Fragment key={frequency.id}>
+                {i > 0 ? " · " : ""}
+                {frequency.name} <span className="font-semibold">{Math.round(frequency.discount * 100)}% off</span>
+              </React.Fragment>
+            ))}
+            {" "}
+            <span className="text-plum/70">— every visit on a recurring schedule.</span>
           </p>
         </div>
 

@@ -59,6 +59,9 @@ function rangeFor(view, date) {
     const s = startOfWeek(d);
     return { from: cellKey(s), to: cellKey(addDays(s, 6)) };
   }
+  if (view === "agenda") {
+    return { from: cellKey(d), to: cellKey(addDays(d, 30)) };
+  }
   return { from: cellKey(d), to: cellKey(d) };
 }
 
@@ -93,7 +96,8 @@ function downloadIcs(b) {
 
 export default function CalendarView() {
   const { toast } = useToast();
-  const [view, setView] = React.useState("month");
+  // Phones get a list view: a 7-column month grid does not fit a 390px screen.
+  const [view, setView] = React.useState(() => (typeof window !== "undefined" && window.innerWidth < 640 ? "agenda" : "month"));
   const [anchorDate, setAnchorDate] = React.useState(new Date());
   const [selectedRange, setSelectedRange] = React.useState(null);
   const [visible, setVisible] = React.useState(DEFAULT_VISIBLE);
@@ -284,13 +288,13 @@ export default function CalendarView() {
       <div className="mx-auto w-full px-2 sm:px-3 md:px-4 lg:px-6" style={{ maxWidth: 1360 }}>
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 mb-3 sm:mb-4">
           <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-            <Button variant="ghost" size="sm" onClick={() => setAnchorDate(view === "month" ? addMonths(anchorDate, -1) : addDays(anchorDate, view === "week" ? -7 : -1))} aria-label="Previous">
+            <Button variant="ghost" size="sm" onClick={() => setAnchorDate(view === "month" ? addMonths(anchorDate, -1) : addDays(anchorDate, view === "week" ? -7 : view === "agenda" ? -30 : -1))} aria-label="Previous">
               ‹
             </Button>
             <span className="text-sm font-semibold text-plum min-w-[140px] text-center">
-              {view === "month" ? format(anchorDate, "MMMM yyyy") : view === "week" ? `Week of ${format(startOfWeek(anchorDate), "MMM d")}` : format(anchorDate, "EEE, MMM d")}
+              {view === "month" ? format(anchorDate, "MMMM yyyy") : view === "week" ? `Week of ${format(startOfWeek(anchorDate), "MMM d")}` : view === "agenda" ? `Next 30 days from ${format(anchorDate, "MMM d")}` : format(anchorDate, "EEE, MMM d")}
             </span>
-            <Button variant="ghost" size="sm" onClick={() => setAnchorDate(view === "month" ? addMonths(anchorDate, 1) : addDays(anchorDate, view === "week" ? 7 : 1))} aria-label="Next">
+            <Button variant="ghost" size="sm" onClick={() => setAnchorDate(view === "month" ? addMonths(anchorDate, 1) : addDays(anchorDate, view === "week" ? 7 : view === "agenda" ? 30 : 1))} aria-label="Next">
               ›
             </Button>
             <input
@@ -316,7 +320,7 @@ export default function CalendarView() {
             <Button variant="ghost" className={pill(isShowingToday)} onClick={() => setAnchorDate(new Date())}>
               Today
             </Button>
-            {["month", "week", "day"].map((v) => (
+            {["month", "week", "day", "agenda"].map((v) => (
               <Button key={v} variant="ghost" className={pill(view === v)} onClick={() => setView(v)}>
                 {v[0].toUpperCase() + v.slice(1)}
               </Button>
@@ -353,10 +357,12 @@ export default function CalendarView() {
               events={events}
               startAccessor="start"
               endAccessor="end"
-              style={{ height: "100%", minWidth: 560 }}
+              style={{ height: "100%", minWidth: view === "month" || view === "week" ? 560 : 0 }}
               view={view}
               date={anchorDate}
               onView={setView}
+              views={["month", "week", "day", "agenda"]}
+              length={30}
               onNavigate={(d) => {
                 setAnchorDate(d);
                 setSelectedRange(null);
@@ -376,7 +382,19 @@ export default function CalendarView() {
               max={new Date(1970, 0, 1, 20, 0)}
               toolbar={false}
               dayPropGetter={dayPropGetter}
-              components={{ dateCellWrapper: DateCellWrapper, month: { dateHeader: MonthDateHeader } }}
+              components={{
+                dateCellWrapper: DateCellWrapper,
+                month: { dateHeader: MonthDateHeader },
+                // Agenda rows always in business time (America/New_York), whatever the viewer's timezone
+                agenda: {
+                  time: ({ event }) => <span>{fmtTime(event.resource.startAt)} – {fmtTime(event.resource.endAt)}</span>,
+                  event: ({ event }) => (
+                    <span>
+                      <strong>{event.resource.clientName}</strong> · {event.resource.serviceName}
+                    </span>
+                  ),
+                },
+              }}
             />
           </div>
 

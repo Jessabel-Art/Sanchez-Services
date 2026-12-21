@@ -62,7 +62,7 @@ const PaymentInstructions = ({ paymentInfo, onStripePay }) => {
           {hasDeposit ? (
             <>
               <p className="text-sm text-plum">
-                New clients are booked with a{" "}
+                Online bookings include a{" "}
                 <strong>
                   ${depositAmount.toFixed(2)} {depositPolicyPhrase(rules)}
                 </strong>{" "}
@@ -70,18 +70,18 @@ const PaymentInstructions = ({ paymentInfo, onStripePay }) => {
                 final balance at the time of service.
               </p>
               <p className="text-xs text-plum/75">
-                Please pay your deposit within{" "}
-                <span className="font-medium">24 hours of booking</span>.
-                Always include your{" "}
-                <span className="font-medium">full name</span> in the
-                payment note so it can be matched to your appointment.
+                When you book online, the deposit is paid by card at checkout and your time is held for{" "}
+                <span className="font-medium">{rules?.holdMinutes ?? 30} minutes</span> while you pay.
+                For appointments arranged with Sterling directly, you can pay by Cash App or Zelle — include your{" "}
+                <span className="font-medium">full name</span> in the payment note so it can be matched.
               </p>
-              <p className="text-xs text-plum/75">
-                Returning clients usually{" "}
-                <span className="font-medium">do not need a deposit</span>;
-                payment is due at the time of service unless Sterling lets
-                you know otherwise.
-              </p>
+              {rules?.returningClientDepositAmount != null && (
+                <p className="text-xs text-plum/75">
+                  {Number(rules.returningClientDepositAmount) === 0
+                    ? "Returning clients don't pay a deposit; payment is due at the time of service."
+                    : `Returning clients pay a $${Number(rules.returningClientDepositAmount).toFixed(2)} deposit.`}
+                </p>
+              )}
               <p className="text-xs text-plum/75">
                 If you pay that deposit by card, Stripe adds a processing fee of{" "}
                 <span className="font-medium">

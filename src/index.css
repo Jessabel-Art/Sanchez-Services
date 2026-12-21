@@ -86,3 +86,6 @@ body {
     font-size: 1.1rem;
   }
 }
+/* Slide-in animations start off-screen; never let them create sideways scrolling on phones.
+   "clip" (unlike "hidden") keeps the sticky header working. */
+html, body { overflow-x: clip; }

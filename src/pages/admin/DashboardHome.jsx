@@ -138,11 +138,13 @@ export default function DashboardHome({ onChangeView }) {
       const status = String(b.status || "unknown").toLowerCase();
       const amt = Number(b.amount ?? b.cost ?? 0) || 0;
 
+      // completed jobs: the whole loaded range (this month)
+      if (status === "completed") statusCounts.set("completed", (statusCounts.get("completed") || 0) + 1);
+
       // pipeline counts (today forward)
       if (when >= todayStart) {
         if (status === "pending") statusCounts.set("pending", (statusCounts.get("pending") || 0) + 1);
         if (status === "confirmed") statusCounts.set("confirmed", (statusCounts.get("confirmed") || 0) + 1);
-        if (status === "completed") statusCounts.set("completed", (statusCounts.get("completed") || 0) + 1);
         if (status === "cancelled" || status === "cancelled")
           statusCounts.set("cancelled", (statusCounts.get("cancelled") || 0) + 1);
         if (status === "declined")
@@ -522,7 +524,7 @@ export default function DashboardHome({ onChangeView }) {
               {pipeline.completed}
             </div>
             <p className="text-[11px] text-[#1D4ED8]/60 mt-1">
-              Finished jobs in this range.
+              Finished jobs this month.
             </p>
           </CardContent>
         </Card>

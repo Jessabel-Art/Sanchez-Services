@@ -478,7 +478,7 @@ export default function UpcomingBookings({
         <CardContent className="space-y-4">
           {/* Deposit / repeat-client info banner (KEEP THIS) */}
           {hasBookings &&
-            (isRepeatClient ? (
+            (isRepeatClient && rules?.returningClientDepositAmount === 0 ? (
               // Repeat clients: keep the “no deposit required” info banner
               <div className="flex items-start gap-2 rounded-xl bg-emerald-50 border border-emerald-100 px-3 py-2 text-xs text-emerald-900">
                 <Info className="w-4 h-4 mt-0.5" />

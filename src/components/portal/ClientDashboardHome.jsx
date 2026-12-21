@@ -1,5 +1,6 @@
 // src/components/portal/ClientDashboardHome.jsx
 import React, { useMemo } from "react";
+import { useBusinessRules } from "@/hooks/useBusinessRules";
 import { Button } from "@/components/ui/button";
 import {
   CalendarDays,
@@ -214,6 +215,7 @@ export default function ClientDashboardHome({
   );
 
   const isRepeatClient = (completedBookings || []).length > 0;
+  const rules = useBusinessRules();
   const hasUpcoming = (upcomingBookings || []).length > 0;
 
   // Next-booking deposit info, derived the same way as admin
@@ -475,7 +477,7 @@ export default function ClientDashboardHome({
 
           {/* Deposit snapshot / repeat client message */}
           {hasUpcoming &&
-            (isRepeatClient ? (
+            (isRepeatClient && rules?.returningClientDepositAmount === 0 ? (
               <div className="bg-emerald-50 border border-emerald-100 rounded-2xl p-4 shadow-sm text-xs text-emerald-900">
                 <p className="font-semibold mb-1">Great news!</p>
                 <p>
