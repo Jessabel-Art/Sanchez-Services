@@ -18,6 +18,8 @@ return [
         // 'min_notice_hours' => 12, 'client_change_cutoff_hours' => 24, 'required_deposit_amount' => 50,
         // 'hold_minutes' => 30, 'pass_card_fee_to_customer' => true, 'promo_codes' => ['CLEAN10' => 0.10],
         // 'slots' => [1 => ['09:00','11:00','13:00','15:00'], ..., 6 => ['09:00','11:00','13:00'], 7 => []],
+        // 'returning_client_deposit_amount' => null,   // null = same $50 deposit for everyone (owner decision)
+        // 'deposit_refund_policy' => 'non_refundable',
     ],
     'db' => [
         'dsn' => 'mysql:host=localhost;dbname=DB_NAME;charset=utf8mb4',
@@ -41,16 +43,22 @@ return [
         'from_address' => '',                         // same mailbox as username
         'from_name' => 'Sanchez Services',
         'log_path' => '',                             // required when transport = log
+        // Production: leave null so customers receive their emails. (Staging/testing only: a list such as
+        // ['you@example.com'] limits who receives mail; outside production an empty list sends nothing.)
+        'recipient_allowlist' => null,
     ],
     'jobs' => [
         'runner_token' => '',                         // [SECRET] >= 32 chars; only for the web-cron fallback (/api/jobs/run)
     ],
     'auth' => [
-        // Optional (migration decision D1): keep imported Firebase passwords working. Only fill this in if the owner
-        // approves; the values come from Firebase console → Authentication → Users → ⋮ → Password hash parameters.
+        // Optional (decision D1): keep imported Firebase passwords working. Values come from Firebase console →
+        // Authentication → Users → ⋮ → Password hash parameters. Leave commented to require a password reset instead.
         // 'firebase_scrypt' => ['signer_key' => '', 'salt_separator' => '', 'rounds' => 8, 'mem_cost' => 14],  // [SECRET]
+        // Optional (decision D8): Google sign-in (Google Cloud → APIs & Services → Credentials → OAuth client,
+        // redirect URI https://sanchezproservices.com/api/auth/google/callback).
+        // 'google' => ['client_id' => '', 'client_secret' => ''],  // client_secret is [SECRET]
     ],
     'logging' => [
-        'path' => '',                                 // e.g. /home/u964192992/ss-app/storage/logs
+        'path' => '/home/u964192992/ss-app/storage/logs',
     ],
 ];

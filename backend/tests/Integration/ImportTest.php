@@ -228,6 +228,34 @@ final class ImportTest extends IntegrationTestCase
         $this->assertSame(200, $this->client()->post('/api/auth/login', ['email' => 'legacy@example.test', 'password' => 'old-firebase-pw'])['status']);
     }
 
+    public function testMergeIntoLiveSiteLinksExistingAccounts(): void
+    {
+        $this->standardExport();
+        // Ana signed up on the new site (same email) and booked before the Firebase import ran.
+        $ana = $this->registerClient('ana@example.test', 'new-site-pass-1', 'Ana New');
+        $this->registerClient('fresh@example.test');
+        try {
+            $this->import(true);
+            $this->fail('plain import must refuse a non-empty database');
+        } catch (\RuntimeException $e) {
+            $this->assertStringContainsString('--merge-into-live', $e->getMessage());
+        }
+        $r = $this->import(true, ['mergeIntoLive' => true]);
+        $db = static::$app->db;
+        $this->assertSame(1, $r['imported']['linkedToExistingAccounts']);
+        $this->assertSame(1, (int) $db->scalar("SELECT COUNT(*) FROM users WHERE email_lower = 'ana@example.test'"), 'no duplicate account');
+        $this->assertSame('uidAna', $db->scalar("SELECT legacy_firebase_uid FROM users WHERE email_lower = 'ana@example.test'"));
+        $this->assertSame(3, (int) $db->scalar("SELECT COUNT(*) FROM bookings WHERE created_via = 'import'"));
+        // Her Firebase history shows up in the account she already uses; her new password still works.
+        $ids = array_column($ana->get('/api/me/bookings')['json']['bookings'], 'id');
+        $this->assertContains('uidAna_req1', $ids);
+        $this->assertSame(200, $this->client()->post('/api/auth/login', ['email' => 'ana@example.test', 'password' => 'new-site-pass-1'])['status']);
+        // The Firebase owner account is created normally; a second import is refused.
+        $this->assertSame('owner', $db->scalar("SELECT role FROM users WHERE email_lower = 'owner@example.test'"));
+        $this->expectExceptionMessage('already imported');
+        $this->import(true, ['mergeIntoLive' => true]);
+    }
+
     public function testAssumeCompletedPaidOption(): void
     {
         $this->writeExport(['bookings' => [

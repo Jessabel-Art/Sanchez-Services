@@ -65,8 +65,10 @@ Follow the step-by-step version in `docs/STAGING_GUIDE.md`. Summary:
 4. Fresh read-only export at T0 → import into the **production** database (dry run, apply, validate).
 5. Deploy `ss-app/` (production config: `app.env = 'production'`, Stripe **live** keys, production webhook endpoint
    `https://sanchezproservices.com/api/stripe/webhook` with the same four events), run migrations, add the cron entry.
-6. Set GitHub repository variables `SS_APP_ROOT=/home/<user>/ss-app` and `PHP_BACKEND_READY=true`, merge the branch;
-   `deploy.yml` publishes the new web root (SPA + `/api` front controller + `.htaccess`) to the `deploy` branch.
+6. Set GitHub repository variables `SS_APP_ROOT=/home/<user>/ss-app` and `PHP_BACKEND_READY=true`
+   (Settings → Secrets and variables → Actions → Variables), then re-run the latest "Build & publish deploy branch"
+   workflow on `main` (the code is already merged; until the variable is set that workflow only reports
+   "publishing skipped"). It publishes the new web root (SPA + `/api` front controller + `.htaccess`) to the `deploy` branch.
    (Or upload `release/public_html/` manually if Hostinger isn't pulling the branch.)
 7. Smoke test: `/api/health`, owner login, today's/tomorrow's bookings visible, one live booking with a real card and an immediate refund.
 8. Re-open booking. Keep Firebase untouched (read-only) for at least 30 days.

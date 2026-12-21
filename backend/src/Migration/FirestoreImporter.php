@@ -38,6 +38,8 @@ final class FirestoreImporter
     /** @var array<string,int> booking doc id => bookings.id */
     private array $bookingMap = [];
     private array $report;
+    /** @var array<int,bool> users.id of accounts that existed before a merge import */
+    private array $liveUsers = [];
     private string $now;
 
     public function __construct(private App $app, private string $dir, private array $opts = [])
@@ -54,8 +56,20 @@ final class FirestoreImporter
         $this->loadExport();
         $db = $this->app->db;
         $existing = (int) $db->scalar('SELECT (SELECT COUNT(*) FROM users) + (SELECT COUNT(*) FROM bookings)');
-        if ($existing > 0) {
-            throw new RuntimeException('Target database already contains users or bookings. Import only into a freshly migrated, empty database.');
+        $merge = !empty($this->opts['mergeIntoLive']);
+        if ($existing > 0 && !$merge) {
+            throw new RuntimeException('Target database already contains users or bookings. Import into an empty database, or pass --merge-into-live to add the Firebase data to a site that is already live.');
+        }
+        if ($merge && (int) $db->scalar("SELECT COUNT(*) FROM bookings WHERE created_via = 'import'") > 0) {
+            throw new RuntimeException('Firebase data was already imported into this database; importing twice is not allowed.');
+        }
+        if ($merge) {
+            // Accounts created on the new site before the import: Firebase records with the same email are linked to them.
+            foreach ($db->all('SELECT id, email_lower FROM users') as $u) {
+                $this->emailMap[$u['email_lower']] = (int) $u['id'];
+                $this->liveUsers[(int) $u['id']] = true;
+            }
+            $this->report['mode'] = ($apply ? 'apply' : 'dry-run') . ' (merge into live site)';
         }
         $pdo = $db->pdo();
         $pdo->beginTransaction();
@@ -173,6 +187,19 @@ final class FirestoreImporter
                 continue;
             }
             $lower = strtolower($email);
+            if (isset($this->emailMap[$lower]) && isset($this->liveUsers[$this->emailMap[$lower]])) {
+                // Merge mode: this person already signed up on the new site. Link their Firebase history to that account.
+                $id = $this->emailMap[$lower];
+                $this->uidMap[$uid] = $id;
+                $this->app->db->run('UPDATE users SET legacy_firebase_uid = COALESCE(legacy_firebase_uid, ?), imported_at = COALESCE(imported_at, ?) WHERE id = ?', [$uid, $this->now, $id]);
+                $wanted = ($prof['role'] ?? null) === 'owner' ? 'owner' : (isset($admins[$uid]) || ($prof['role'] ?? null) === 'admin' ? 'admin' : null);
+                if ($wanted !== null) {
+                    $this->app->db->run("UPDATE users SET role = ? WHERE id = ? AND role = 'client'", [$wanted, $id]);
+                }
+                $this->report['imported']['linkedToExistingAccounts'] = ($this->report['imported']['linkedToExistingAccounts'] ?? 0) + 1;
+                unset($this->liveUsers[$id]); // a second Firebase record with this email is a real duplicate
+                continue;
+            }
             if (isset($this->emailMap[$lower])) {
                 $this->skip('users', $uid, 'duplicate email of another account; bookings are linked to the first account');
                 $this->uidMap[$uid] = $this->emailMap[$lower];
@@ -300,6 +327,10 @@ final class FirestoreImporter
         foreach ($this->docs('bookings') as $doc) {
             $ref = (string) $doc['id'];
             $d = (array) $doc['data'];
+            if ($this->app->db->scalar('SELECT 1 FROM bookings WHERE ref = ?', [$ref])) {
+                $this->skip('bookings', $ref, 'a booking with this id already exists');
+                continue;
+            }
             $start = $this->dt($d['startAt'] ?? $d['scheduledAt'] ?? null);
             if ($start === null && !empty($d['dateKey']) && BlackoutDates::isDateKey($d['dateKey'])) {
                 $time = $this->parseTimeLabel((string) ($d['timeLabel'] ?? $d['time'] ?? ''));

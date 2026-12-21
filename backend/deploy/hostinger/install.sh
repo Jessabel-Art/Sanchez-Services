@@ -1,93 +1,133 @@
 #!/usr/bin/env bash
-# Installs a Sanchez Services release on Hostinger (run over SSH from the extracted release folder).
+# Installs (or updates) a Sanchez Services release on Hostinger. Run from the extracted release folder,
+# by hand over SSH or by the GitHub "Build & publish" workflow on every merge to main.
 #
-#   bash install.sh --domain staging.sanchezproservices.com
-#   bash install.sh --domain staging.sanchezproservices.com --app-dir ~/ss-app-staging --replace-docroot
+#   bash install.sh --domain sanchezproservices.com --production
+#   bash install.sh --rollback --domain sanchezproservices.com --production     (restore the newest backup)
+#   bash install.sh --rollback --to 20261221-030424 --domain sanchezproservices.com --production   (a specific one)
+#   ls ~/ss-backups    (the first backup is the original site from before go-live; it is never pruned)
 #
-# What it does (and nothing else):
-#   1. Backs up the current app folder and the domain's public_html to ~/ss-backups/<timestamp>/ (tar.gz)
-#   2. Installs the PHP app OUTSIDE the web root (default ~/ss-app-<first label of domain>), keeping config/ and storage/
-#   3. Replaces the domain's public_html with the built site + /api front controller
-#   4. Creates config/config.php from the example if missing (you then edit it), otherwise runs database migrations
-# It never touches other domains, never deletes backups, and refuses the production domain unless --production is given.
+# Order of operations — the live site is only touched after everything that can fail has passed:
+#   1. Config must exist (ss-app/config/config.php). If it doesn't, a template is created and NOTHING else changes.
+#   2. The new code is checked against that config and the database (connection + migrations status).
+#   3. Backups of the current app and public_html go to ~/ss-backups/<timestamp>/ (the newest 10 are kept).
+#   4. The app is swapped in outside the web root and database migrations run; on failure the old app is restored.
+#   5. public_html is replaced (".well-known" kept for SSL), then https://<domain>/api/health must answer ok;
+#      otherwise both are rolled back automatically and the script exits non-zero.
+# It never touches other domains or the database's data beyond schema migrations.
 set -euo pipefail
 
-DOMAIN="" APP_DIR="" DOCROOT="" REPLACE=0 PRODUCTION=0
-PHP_BIN="${PHP:-php}"
+DOMAIN="" APP_DIR="" DOCROOT="" PRODUCTION=0 ROLLBACK=0 KEEP=10 TO=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --domain) DOMAIN="$2"; shift 2 ;;
     --app-dir) APP_DIR="$2"; shift 2 ;;
     --docroot) DOCROOT="$2"; shift 2 ;;
-    --replace-docroot) REPLACE=1; shift ;;
     --production) PRODUCTION=1; shift ;;
+    --rollback) ROLLBACK=1; shift ;;
+    --to) TO="$2"; shift 2 ;;
+    --keep-backups) KEEP="$2"; shift 2 ;;
+    --replace-docroot) shift ;;   # accepted for compatibility; replacing is now always done after checks pass
     *) echo "Unknown option: $1" >&2; exit 2 ;;
   esac
 done
-[ -n "$DOMAIN" ] || { echo "Usage: bash install.sh --domain <domain> [--app-dir DIR] [--replace-docroot]" >&2; exit 2; }
+[ -n "$DOMAIN" ] || { echo "Usage: bash install.sh --domain <domain> [--production] [--rollback]" >&2; exit 2; }
 case "$DOMAIN" in
   sanchezproservices.com|www.sanchezproservices.com)
-    [ "$PRODUCTION" = 1 ] || { echo "Refusing to install on the production domain without --production (cutover needs the owner's approval)." >&2; exit 1; } ;;
+    [ "$PRODUCTION" = 1 ] || { echo "Refusing to touch the live domain without --production." >&2; exit 1; }
+    APP_DIR="${APP_DIR:-$HOME/ss-app}" ;;
 esac
+DOCROOT="${DOCROOT:-$HOME/domains/$DOMAIN/public_html}"
+[ -d "$DOCROOT" ] || { echo "Document root not found: $DOCROOT" >&2; exit 1; }
+APP_DIR="${APP_DIR:-$HOME/ss-app-${DOMAIN%%.*}}"
+case "$APP_DIR/" in "$DOCROOT"/*) echo "The app folder must be outside public_html." >&2; exit 1 ;; esac
+CONFIG="$APP_DIR/config/config.php"
+
+# PHP 8.2+ for the command line (Hostinger: /opt/alt/php82/usr/bin/php)
+PHP_BIN="${PHP:-php}"
+if ! "$PHP_BIN" -r 'exit(version_compare(PHP_VERSION, "8.2.0", ">=") ? 0 : 1);' 2>/dev/null; then
+  for c in /opt/alt/php82/usr/bin/php /opt/alt/php83/usr/bin/php; do [ -x "$c" ] && PHP_BIN="$c" && break; done
+fi
+"$PHP_BIN" -r 'exit(version_compare(PHP_VERSION, "8.2.0", ">=") ? 0 : 1);' || { echo "PHP 8.2+ not found. Set PHP=/path/to/php" >&2; exit 1; }
+
+health() {
+  local out
+  out="$(curl -fsS --max-time 20 "${HEALTH_URL:-https://$DOMAIN/api/health}" 2>/dev/null || true)"
+  case "$out" in *'"ok":true'*'"db":true'*) return 0 ;; *) echo "Health check failed: ${out:-no answer}" >&2; return 1 ;; esac
+}
+
+restore() {   # $1 = backup dir
+  local bk="$1"
+  echo "Rolling back to $bk ..." >&2
+  if [ -d "$bk/app-previous" ]; then rm -rf "$APP_DIR.failed"; [ -d "$APP_DIR" ] && mv "$APP_DIR" "$APP_DIR.failed"; cp -Rp "$bk/app-previous" "$APP_DIR"; fi
+  if [ -f "$bk/public_html.tar.gz" ]; then
+    find "$DOCROOT" -mindepth 1 -maxdepth 1 ! -name .well-known -exec rm -rf {} +
+    tar -xzf "$bk/public_html.tar.gz" -C "$DOCROOT"
+  fi
+}
+
+if [ "$ROLLBACK" = 1 ]; then
+  if [ -n "$TO" ]; then LAST="$HOME/ss-backups/$TO/"; [ -d "$LAST" ] || { echo "No backup $TO" >&2; exit 1; }
+  else LAST="$(ls -1d "$HOME"/ss-backups/*/ 2>/dev/null | sort | tail -1)"; fi
+  [ -n "$LAST" ] || { echo "No backups found." >&2; exit 1; }
+  restore "${LAST%/}"
+  echo "Restored ${LAST%/}."
+  exit 0
+fi
 
 SRC="$(cd "$(dirname "$0")" && pwd)"
-[ -d "$SRC/ss-app" ] && [ -d "$SRC/public_html" ] || { echo "Run this from the extracted release folder (ss-app/ and public_html/ missing)." >&2; exit 1; }
-DOCROOT="${DOCROOT:-$HOME/domains/$DOMAIN/public_html}"
-[ -d "$DOCROOT" ] || { echo "Document root not found: $DOCROOT (create the subdomain in hPanel first)." >&2; exit 1; }
-LABEL="${DOMAIN%%.*}"
-APP_DIR="${APP_DIR:-$HOME/ss-app-$LABEL}"
-APP_DIR="$(cd "$(dirname "$APP_DIR")" && pwd)/$(basename "$APP_DIR")"
-case "$APP_DIR/" in "$DOCROOT"/*) echo "The app folder must be outside public_html." >&2; exit 1 ;; esac
+[ -d "$SRC/ss-app" ] && [ -d "$SRC/public_html" ] || { echo "Run this from the extracted release folder." >&2; exit 1; }
 
-"$PHP_BIN" -r 'exit(version_compare(PHP_VERSION, "8.2.0", ">=") ? 0 : 1);' || { echo "PHP 8.2+ required for CLI ($("$PHP_BIN" -v | head -1)). Set PHP=/path/to/php8.2" >&2; exit 1; }
+# 1) Config gate — nothing is changed until the config exists
+if [ ! -f "$CONFIG" ]; then
+  mkdir -p "$APP_DIR/config"; chmod 750 "$APP_DIR"
+  cp "$SRC/ss-app/config/config.example.php" "$CONFIG"; chmod 640 "$CONFIG"
+  echo "Created $CONFIG from the template. Nothing else was changed; the current site is untouched."
+  echo "NEXT: fill it in (nano $CONFIG), then run this installer again."
+  exit 3
+fi
 
+# 2) New code vs config + database (fails here => nothing changed)
+SS_CONFIG="$CONFIG" "$PHP_BIN" "$SRC/ss-app/bin/migrate.php" --status >/dev/null \
+  || { echo "The config could not connect to the database. Nothing was changed." >&2; exit 1; }
+
+# 3) Backups (keep the newest $KEEP)
 TS="$(date +%Y%m%d-%H%M%S)"
 BK="$HOME/ss-backups/$TS"
 mkdir -p "$BK"; chmod 700 "$HOME/ss-backups" "$BK"
-if [ -d "$APP_DIR" ]; then tar -czf "$BK/app.tar.gz" -C "$(dirname "$APP_DIR")" "$(basename "$APP_DIR")"; fi
 tar -czf "$BK/public_html.tar.gz" -C "$DOCROOT" .
-echo "Backups: $BK"
+[ -d "$APP_DIR/src" ] && cp -Rp "$APP_DIR" "$BK/app-previous"
+ls -1d "$HOME"/ss-backups/*/ | sort | tail -n +2 | head -n -"$KEEP" | while read -r old; do rm -rf "$old"; done
+echo "Backup: $BK"
 
-# A docroot that is not ours (no marker) is only replaced with --replace-docroot.
-if [ ! -f "$DOCROOT/.ss-release" ] && [ -n "$(ls -A "$DOCROOT" 2>/dev/null | grep -v '^\.well-known$' || true)" ] && [ "$REPLACE" != 1 ]; then
-  echo "$DOCROOT already has files that are not from a Sanchez Services release:" >&2
-  ls -A "$DOCROOT" | head -20 >&2
-  echo "They are backed up in $BK/public_html.tar.gz. Re-run with --replace-docroot to replace them." >&2
-  exit 1
-fi
-
-# 1) App outside the web root, keeping config and storage
+# 4) App swap + migrations
 NEW="$APP_DIR.new-$TS"
 cp -R "$SRC/ss-app" "$NEW"
-if [ -d "$APP_DIR/config" ]; then cp -p "$APP_DIR"/config/config.php "$NEW/config/" 2>/dev/null || true; fi
+cp -p "$CONFIG" "$NEW/config/config.php"
 if [ -d "$APP_DIR/storage" ]; then rm -rf "$NEW/storage"; cp -Rp "$APP_DIR/storage" "$NEW/storage"; fi
 mkdir -p "$NEW/storage/logs"
-if [ -d "$APP_DIR" ]; then mv "$APP_DIR" "$BK/app-previous"; fi
-mv "$NEW" "$APP_DIR"
-chmod 750 "$APP_DIR"
+rm -rf "$APP_DIR.old"; mv "$APP_DIR" "$APP_DIR.old"; mv "$NEW" "$APP_DIR"; chmod 750 "$APP_DIR"
+if ! "$PHP_BIN" "$APP_DIR/bin/migrate.php"; then
+  echo "Migration failed; restoring the previous app." >&2
+  rm -rf "$APP_DIR"; mv "$APP_DIR.old" "$APP_DIR"; exit 1
+fi
+rm -rf "$APP_DIR.old"
 
-# 2) Web root (keep .well-known for SSL validation)
+# 5) Web root + health check (automatic rollback)
 find "$DOCROOT" -mindepth 1 -maxdepth 1 ! -name .well-known -exec rm -rf {} +
 cp -R "$SRC/public_html/." "$DOCROOT/"
 printf "<?php\nreturn %s;\n" "'$APP_DIR'" > "$DOCROOT/api/app-root.php"
-echo "$TS" > "$DOCROOT/.ss-release"
-
-# 3) Config + migrations
-if [ ! -f "$APP_DIR/config/config.php" ]; then
-  cp "$APP_DIR/config/config.example.php" "$APP_DIR/config/config.php"
-  chmod 640 "$APP_DIR/config/config.php"
-  echo
-  echo "NEXT: edit the config, then run this installer again:"
-  echo "  nano $APP_DIR/config/config.php"
-  exit 0
+cat "$SRC/COMMIT" > "$DOCROOT/.ss-release" 2>/dev/null || echo "$TS" > "$DOCROOT/.ss-release"
+cp "$DOCROOT/.ss-release" "$DOCROOT/version.txt"   # public: which commit is live
+sleep 2
+if ! health; then
+  restore "$BK"
+  echo "Release NOT installed; the previous site was restored." >&2
+  exit 1
 fi
-chmod 640 "$APP_DIR/config/config.php"
-"$PHP_BIN" "$APP_DIR/bin/migrate.php"
+
 echo
-echo "Installed release $TS for $DOMAIN"
-echo "  App:      $APP_DIR"
-echo "  Web root: $DOCROOT"
-echo "  Cron (hPanel → Advanced → Cron Jobs, every 5 minutes):"
-echo "    $(command -v "$PHP_BIN") $APP_DIR/bin/job.php due"
-echo "  Check:    $PHP_BIN $APP_DIR/bin/staging-check.php"
-echo "  Roll back: restore $BK/public_html.tar.gz into $DOCROOT and move $BK/app-previous back to $APP_DIR"
+echo "Installed release $(cat "$DOCROOT/.ss-release") on https://$DOMAIN"
+echo "  App: $APP_DIR    Web root: $DOCROOT    Backup: $BK"
+echo "  Cron (hPanel → Advanced → Cron Jobs, every 5 minutes):  $PHP_BIN $APP_DIR/bin/job.php due"
+echo "  Status report:  $PHP_BIN $APP_DIR/bin/staging-check.php"
