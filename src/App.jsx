@@ -15,12 +15,15 @@ import ServicesPage from '@/pages/ServicesPage';
 import BookingPage from '@/pages/BookingPage';
 import ConfirmationPage from '@/pages/ConfirmationPage';
 import ContactPage from '@/pages/ContactPage';
+import NotFoundPage from "@/pages/NotFoundPage";
 import PrivacyPolicyPage from '@/pages/PrivacyPolicyPage';
 import TermsOfServicePage from '@/pages/TermsOfServicePage';
 import BrandStylePage from '@/pages/BrandStylePage';
 import AdminDashboard from '@/pages/admin/AdminDashboard';
 import ClientBookingsView from '@/pages/admin/ClientBookingsView';
 import AuthPage from '@/pages/AuthPage';
+import ResetPasswordPage from '@/pages/ResetPasswordPage';
+import VerifyEmailPage from '@/pages/VerifyEmailPage';
 import ClientPortalPage from '@/pages/ClientPortalPage.jsx';
 import PaymentCenterPage from "@/pages/PaymentCenterPage";
 import PaymentConfirmationPage from "@/pages/PaymentConfirmationPage";
@@ -87,6 +90,8 @@ function AppShell() {
           <Route path="/book" element={<BookingPage />} />
           <Route path="/confirm" element={<ConfirmationPage />} />
           <Route path="/auth" element={<AuthPage />} />
+          <Route path="/auth/reset" element={<ResetPasswordPage />} />
+          <Route path="/auth/verify" element={<VerifyEmailPage />} />
 
           {/* Client portal now uses ClientPortalPage */}
           <Route
@@ -145,7 +150,7 @@ function AppShell() {
           <Route path="/account" element={<Navigate to="/portal" replace />} />
 
           {/* Fallback */}
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </main>
 

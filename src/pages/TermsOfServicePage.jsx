@@ -1,6 +1,7 @@
 // src/pages/TermOfServicePage.jsx
 import React from "react";
 import { Helmet } from "react-helmet-async";
+import { useBusinessRules, appointmentHours } from "@/hooks/useBusinessRules";
 
 const styles = {
   wrap: { maxWidth: 960, margin: "0 auto", padding: "24px 16px" },
@@ -71,6 +72,12 @@ const mediaQueryStyles = `
 `;
 
 export default function TermOfServicePage() {
+  const rules = useBusinessRules();
+  const hours = appointmentHours(rules) || [
+    { label: "Mon–Fri", value: "9:00 AM – 3:00 PM" },
+    { label: "Saturday", value: "9:00 AM – 1:00 PM" },
+    { label: "Sunday", value: "Closed" },
+  ];
   const year = new Date().getFullYear();
   return (
     <>
@@ -126,6 +133,18 @@ export default function TermOfServicePage() {
               We provide residential cleaning, deep cleans, move-in/move-out cleaning,
               and light commercial/office cleaning. Specific scope is confirmed during
               booking.
+            </li>
+            <li style={styles.p} className="tos-p">
+              <strong>Business hours:</strong>{" "}
+              {hours.map((h, i) => (
+                <React.Fragment key={h.label}>
+                  {i > 0 ? "; " : ""}
+                  {h.label} {h.value}
+                </React.Fragment>
+              ))}
+              . Appointments start within these hours; a cleaning may continue past the
+              start window depending on its size. Online bookings must be made at least{" "}
+              {rules?.minNoticeHours ?? 12} hours in advance.
             </li>
             <li style={styles.p} className="tos-p">
               Arrival windows are estimates. Delays may occur due to traffic, weather,

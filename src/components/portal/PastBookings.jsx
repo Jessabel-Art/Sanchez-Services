@@ -22,7 +22,7 @@ function formatDate(tsLike) {
   try {
     const d = toDate(tsLike);
     if (!d || Number.isNaN(d.getTime())) return "TBD";
-    return d.toLocaleDateString(undefined, {
+    return d.toLocaleDateString("en-US", { timeZone: "America/New_York", 
       year: "numeric",
       month: "long",
       day: "numeric",
@@ -35,7 +35,7 @@ function formatDate(tsLike) {
 function formatTime(tsLike) {
   const d = toDate(tsLike);
   if (!d || Number.isNaN(d.getTime())) return "";
-  return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  return d.toLocaleTimeString("en-US", { timeZone: "America/New_York",  hour: "2-digit", minute: "2-digit" });
 }
 
 function formatMoney(n) {
@@ -144,7 +144,7 @@ export default function PastBookings({
     if (!activeBooking) return null;
 
     const b = activeBooking;
-    const orderCode = `CI-${(b.id || "").slice(0, 5).toUpperCase()}`;
+    const orderCode = (b.invoiceNumber || b.id || "");
 
     const startDate = toDate(b.startAt || b.date);
     const endDate = toDate(b.endAt);
@@ -163,7 +163,7 @@ export default function PastBookings({
       b.depositDue != null ? formatMoney(b.depositDue) : null;
 
     const address =
-      b.address ||
+      b.addressText ||
       b.fullAddress ||
       (b.street && `${b.street}${b.city ? `, ${b.city}` : ""}`) ||
       "On file";
@@ -456,20 +456,11 @@ export default function PastBookings({
                   : bookings.length
                   ? bookings.map((b, idx) => {
                       const end = toDate(b.endAt);
-                      const canReview = typeof onReview === "function";
+                      const canReview = typeof onReview === "function" && !!b.permissions?.canReview;
 
-                      let displayStatus =
-                        b.friendly || b.rawStatus || "Pending";
-                      if (
-                        end &&
-                        end < now &&
-                        (displayStatus === "Confirmed" ||
-                          displayStatus === "Scheduled")
-                      ) {
-                        displayStatus = "Completed";
-                      }
+                      const displayStatus = b.friendly || b.rawStatus || "Pending";
 
-                      const orderCode = `CI-${b.id.slice(0, 5).toUpperCase()}`;
+                      const orderCode = b.invoiceNumber || b.id;
                       const hasRating =
                         b.reviewRating !== undefined &&
                         b.reviewRating !== null &&
@@ -532,7 +523,7 @@ export default function PastBookings({
                                 </span>
                                 <span className="text-[10px] text-plum/50">
                                   Your feedback
-                                  {canReview ? " (tap to edit)" : ""}
+                                  {b.review?.status === "pending" ? " (awaiting approval)" : ""}
                                 </span>
                               </button>
                             ) : canReview ? (
@@ -581,20 +572,11 @@ export default function PastBookings({
             ) : bookings.length ? (
               bookings.map((b) => {
                 const end = toDate(b.endAt);
-                const canReview = typeof onReview === "function";
+                const canReview = typeof onReview === "function" && !!b.permissions?.canReview;
 
-                let displayStatus =
-                  b.friendly || b.rawStatus || "Pending";
-                if (
-                  end &&
-                  end < now &&
-                  (displayStatus === "Confirmed" ||
-                    displayStatus === "Scheduled")
-                ) {
-                  displayStatus = "Completed";
-                }
+                const displayStatus = b.friendly || b.rawStatus || "Pending";
 
-                const orderCode = `CI-${b.id.slice(0, 5).toUpperCase()}`;
+                const orderCode = b.invoiceNumber || b.id;
                 const hasRating =
                   b.reviewRating !== undefined &&
                   b.reviewRating !== null &&
@@ -649,7 +631,7 @@ export default function PastBookings({
                           </span>
                           <span className="text-[10px] text-plum/50">
                             Your feedback
-                            {canReview ? " (tap to edit)" : ""}
+                            {b.review?.status === "pending" ? " (awaiting approval)" : ""}
                           </span>
                         </button>
                       ) : canReview ? (

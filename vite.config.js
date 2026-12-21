@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react';
 import { createLogger, defineConfig } from 'vite';
 
 const isDev = process.env.NODE_ENV !== 'production';
+
 let inlineEditPlugin, editModeDevPlugin;
 
 if (isDev) {
@@ -198,6 +199,10 @@ export default defineConfig({
 	],
 	server: {
 		cors: true,
+		// Local development against the PHP API (e.g. `php -S 127.0.0.1:8000 -t backend/public`): VITE_API_PROXY=http://127.0.0.1:8000
+		...(process.env.VITE_API_PROXY
+			? { proxy: { '/api': { target: process.env.VITE_API_PROXY, changeOrigin: false } } }
+			: {}),
 		headers: {
 			'Cross-Origin-Embedder-Policy': 'credentialless',
 		},
@@ -205,9 +210,9 @@ export default defineConfig({
 	},
 	resolve: {
 		extensions: ['.jsx', '.js', '.tsx', '.ts', '.json', ],
-		alias: {
-			'@': path.resolve(__dirname, './src'),
-		},
+		alias: [
+			{ find: '@', replacement: path.resolve(__dirname, './src') },
+		],
 	},
 	build: {
 		rollupOptions: {

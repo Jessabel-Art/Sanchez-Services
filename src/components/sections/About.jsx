@@ -23,7 +23,7 @@ const About = () => {
   ];
 
   return (
-    <section className="py-12 sm:py-16 md:py-20 px-3 sm:px-4 bg-gradient-to-br from-rose-50 via-white to-rose-50">
+    <section className="py-12 sm:py-16 md:py-20 px-3 sm:px-4 bg-white">
       <div className="max-w-6xl mx-auto">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 sm:gap-12 md:gap-16 items-center">
           {/* Mascot visual */}
@@ -49,7 +49,8 @@ const About = () => {
             transition={{ duration: reduceMotion ? 0 : 0.8 }}
             viewport={reduceMotion ? undefined : { once: true }}
           >
-            <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold text-plum mb-3 sm:mb-4">A Higher Standard of Clean</h2>
+            <p className="eyebrow">About us</p>
+            <h2 className="text-3xl md:text-4xl font-bold text-plum mb-3 sm:mb-4">A Higher Standard of Clean</h2>
             <p className="text-base sm:text-lg font-semibold text-plum/80 mb-4 sm:mb-6">
               Small, local, and people-first—serving <span className="font-semibold">all of Rhode Island</span> and <span className="font-semibold">Massachusetts</span>.
             </p>

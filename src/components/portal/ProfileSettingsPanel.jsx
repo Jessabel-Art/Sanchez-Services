@@ -726,7 +726,7 @@ export default function ProfileSettingsPanel({
           <Button
             type="button"
             onClick={onSendReset}
-            className="bg-rose-500 hover:bg-rose-600 text-white"
+            className="bg-plum hover:bg-plum/90 text-white rounded-full"
           >
             Send Password Reset Email
           </Button>

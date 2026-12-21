@@ -1,4 +1,4 @@
-// Single source of truth for service metadata and client-side estimate pricing.
+// Service descriptions for the marketing pages. Prices and durations come from the booking engine (/api/quote).
 
 export const SERVICES = [
   {
@@ -7,8 +7,6 @@ export const SERVICES = [
     title: "Residential Cleaning",
     bookingName: "Residential Cleaning",
     blurb: "Keep your home tidy, healthy, and stress-free.",
-    priceFrom: 99,
-    duration: "2-3 hrs avg",
     popular: false,
     recurringDiscountEligible: true,
     pricing: { basePrice: 80, durationMultiplier: 1 },
@@ -27,8 +25,6 @@ export const SERVICES = [
     title: "Deep Clean",
     bookingName: "Deep Clean",
     blurb: "Top-to-bottom detail with extra time on kitchens & baths.",
-    priceFrom: 149,
-    duration: "3-5 hrs avg",
     popular: true,
     recurringDiscountEligible: true,
     pricing: { basePrice: 120, durationMultiplier: 1.5 },
@@ -47,8 +43,6 @@ export const SERVICES = [
     title: "Move-In / Move-Out",
     bookingName: "Move-In/Move-Out",
     blurb: "Make your place move-ready - keys in or keys out.",
-    priceFrom: 199,
-    duration: "4-6 hrs avg",
     popular: false,
     recurringDiscountEligible: false,
     pricing: { basePrice: 144, durationMultiplier: 1.8 },
@@ -67,7 +61,6 @@ export const SERVICES = [
     title: "Office / Commercial",
     bookingName: "Office Cleaning",
     blurb: "A clean, healthy workspace for teams and customers.",
-    priceFrom: 129,
     duration: "Custom",
     popular: false,
     recurringDiscountEligible: false,

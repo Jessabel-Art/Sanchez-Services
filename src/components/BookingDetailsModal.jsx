@@ -20,7 +20,7 @@ function toDate(tsLike) {
 
 function formatDate(d) {
   if (!d) return "TBD";
-  return d.toLocaleDateString(undefined, {
+  return d.toLocaleDateString("en-US", { timeZone: "America/New_York", 
     year: "numeric",
     month: "short",
     day: "numeric",
@@ -29,7 +29,7 @@ function formatDate(d) {
 
 function formatTime(d) {
   if (!d) return "";
-  return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  return d.toLocaleTimeString("en-US", { timeZone: "America/New_York",  hour: "2-digit", minute: "2-digit" });
 }
 
 function money(n) {
@@ -52,7 +52,7 @@ export function BookingDetailsModal({ open, booking, onClose }) {
   if (!booking) return null;
 
   const b = booking;
-  const orderCode = `CI-${(b.id || "").slice(0, 5).toUpperCase()}`;
+  const orderCode = (b.invoiceNumber || b.id || "");
 
   const propertyType = getBookingField(b, ["propertyType", "homeType"]);
   const bedrooms = getBookingField(b, ["bedrooms", "numBedrooms"], "—");

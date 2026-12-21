@@ -1,5 +1,6 @@
 // src/components/portal/PaymentInstructions.jsx
 import React from "react";
+import { useBusinessRules, depositPolicyPhrase, depositPolicySentence } from "@/hooks/useBusinessRules";
 import {
   Card,
   CardContent,
@@ -14,9 +15,9 @@ import {
   CreditCard,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { calculateGrossFromNet } from "@/lib/payments";
 
 const PaymentInstructions = ({ paymentInfo, onStripePay }) => {
+  const rules = useBusinessRules();
   const P = paymentInfo || {};
 
   const isRepeatClient = !!P.isRepeatClient;
@@ -26,7 +27,8 @@ const PaymentInstructions = ({ paymentInfo, onStripePay }) => {
 
   const depositAmount = Number.isFinite(rawDeposit) ? rawDeposit : 50;
   const stripeEnabled = !!P.stripeEnabled;
-  const depositCardCharge = calculateGrossFromNet(depositAmount);
+  // Card fee estimate comes from the server (same math as checkout).
+  const depositCardCharge = P.depositCardCharge || { estimatedFee: 0, grossAmount: depositAmount };
 
   const hasDeposit = depositAmount > 0 && !isRepeatClient;
 
@@ -60,26 +62,26 @@ const PaymentInstructions = ({ paymentInfo, onStripePay }) => {
           {hasDeposit ? (
             <>
               <p className="text-sm text-plum">
-                New clients are booked with a{" "}
+                Online bookings include a{" "}
                 <strong>
-                  ${depositAmount.toFixed(2)} non-refundable deposit
+                  ${depositAmount.toFixed(2)} {depositPolicyPhrase(rules)}
                 </strong>{" "}
                 to secure the appointment. The deposit is applied to your
                 final balance at the time of service.
               </p>
               <p className="text-xs text-plum/75">
-                Please pay your deposit within{" "}
-                <span className="font-medium">24 hours of booking</span>.
-                Always include your{" "}
-                <span className="font-medium">full name</span> in the
-                payment note so it can be matched to your appointment.
+                When you book online, the deposit is paid by card at checkout and your time is held for{" "}
+                <span className="font-medium">{rules?.holdMinutes ?? 30} minutes</span> while you pay.
+                For appointments arranged with Sterling directly, you can pay by Cash App or Zelle — include your{" "}
+                <span className="font-medium">full name</span> in the payment note so it can be matched.
               </p>
-              <p className="text-xs text-plum/75">
-                Returning clients usually{" "}
-                <span className="font-medium">do not need a deposit</span>;
-                payment is due at the time of service unless Sterling lets
-                you know otherwise.
-              </p>
+              {rules?.returningClientDepositAmount != null && (
+                <p className="text-xs text-plum/75">
+                  {Number(rules.returningClientDepositAmount) === 0
+                    ? "Returning clients don't pay a deposit; payment is due at the time of service."
+                    : `Returning clients pay a $${Number(rules.returningClientDepositAmount).toFixed(2)} deposit.`}
+                </p>
+              )}
               <p className="text-xs text-plum/75">
                 If you pay that deposit by card, Stripe adds a processing fee of{" "}
                 <span className="font-medium">
@@ -219,7 +221,7 @@ const PaymentInstructions = ({ paymentInfo, onStripePay }) => {
           <div>
             <p>
               {P.notes ||
-                "Deposits are non-refundable but can usually be transferred once to a new date if you reschedule with at least 48 hours’ notice, according to the cancellation policy you agreed to when booking."}
+                depositPolicySentence(rules)}
             </p>
             {P.extraNotice && (
               <p className="mt-1 text-xs text-plum/65">{P.extraNotice}</p>

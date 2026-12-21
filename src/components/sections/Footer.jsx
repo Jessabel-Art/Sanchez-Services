@@ -1,13 +1,16 @@
 // src/components/sections/Footer.jsx
 import React from "react";
 import { Link } from "react-router-dom";
-import { Phone, Mail, MapPin, Instagram } from "lucide-react";
+import { Phone, Mail, MapPin, Instagram, Clock } from "lucide-react";
+import { useBusinessRules, appointmentHours } from "@/hooks/useBusinessRules";
 
 // Bundled logo + image
 import footerLogo from "@/assets/logo/logo-primary-white.png";
 import serviceAreaMap from "@/assets/images/service-area.jpg";
 
 const Footer = () => {
+  const rules = useBusinessRules();
+  const hours = (appointmentHours(rules) || [{ label: "Mon–Fri", value: "9:00 AM – 3:00 PM" }, { label: "Saturday", value: "9:00 AM – 1:00 PM" }, { label: "Sunday", value: "Closed" }]);
   return (
     <footer className="bg-plum text-white pt-8 sm:pt-12 md:pt-16 pb-6 sm:pb-8 px-3 sm:px-4">
       <div className="max-w-7xl mx-auto">
@@ -124,6 +127,18 @@ const Footer = () => {
               <div className="flex items-center space-x-2 justify-center md:justify-start">
                 <MapPin className="w-4 h-4 text-gold" />
                 <span>All of Rhode Island & Massachusetts</span>
+              </div>
+
+              <div className="flex items-start space-x-2 justify-center md:justify-start pt-1">
+                <Clock className="w-4 h-4 text-gold mt-1" />
+                <div className="text-left">
+                  <p className="font-semibold text-white">Business Hours</p>
+                  {hours.map((h) => (
+                    <p key={h.label} className="text-sm">
+                      {h.label}: {h.value}
+                    </p>
+                  ))}
+                </div>
               </div>
             </div>
           </div>

@@ -1,5 +1,6 @@
 // src/components/portal/UpcomingBookings.jsx
 import React, { useState } from "react";
+import { useBusinessRules, depositPolicyPhrase } from "@/hooks/useBusinessRules";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
@@ -24,14 +25,14 @@ import logoPrimary from "@/assets/logo/logo-primary.png";
 /** Local date helpers */
 function toDate(tsLike) {
   if (!tsLike) return null;
-  if (typeof tsLike.toDate === "function") return tsLike.toDate();
-  return new Date(tsLike);
+  const d = tsLike instanceof Date ? tsLike : new Date(tsLike);
+  return Number.isNaN(d.getTime()) ? null : d;
 }
 
 function formatDate(tsLike) {
   const d = toDate(tsLike);
   if (!d || Number.isNaN(d.getTime())) return "TBD";
-  return d.toLocaleDateString(undefined, {
+  return d.toLocaleDateString("en-US", { timeZone: "America/New_York", 
     year: "numeric",
     month: "short",
     day: "numeric",
@@ -41,7 +42,7 @@ function formatDate(tsLike) {
 function formatTime(tsLike) {
   const d = toDate(tsLike);
   if (!d || Number.isNaN(d.getTime())) return "";
-  return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  return d.toLocaleTimeString("en-US", { timeZone: "America/New_York",  hour: "2-digit", minute: "2-digit" });
 }
 
 const money = (n) =>
@@ -50,7 +51,8 @@ const money = (n) =>
     currency: "USD",
   });
 
-const CANCELLATION_WINDOW_HOURS = 48;
+// Must match business.client_change_cutoff_hours on the server (Terms of Service: 24 hours).
+const CANCELLATION_WINDOW_HOURS = 24;
 
 // ICS helpers for calendar download
 function formatIcsDate(d) {
@@ -72,7 +74,7 @@ function buildIcsFromBooking(booking) {
 
   const summary = booking.service || "Cleaning appointment";
   const address =
-    booking.address ||
+    booking.addressText ||
     booking.addressLine ||
     booking.fullAddress ||
     "Customer address on file";
@@ -105,6 +107,7 @@ export default function UpcomingBookings({
   depositAmount = 50,
   isRepeatClient = false,
 }) {
+  const rules = useBusinessRules();
   const hasBookings = bookings && bookings.length > 0;
   const [confirmCancelId, setConfirmCancelId] = useState(null);
 
@@ -166,7 +169,7 @@ export default function UpcomingBookings({
     const ics = buildIcsFromBooking(activeBooking);
     const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });
     const url = URL.createObjectURL(blob);
-    const orderCode = `CI-${(activeBooking.id || "").slice(0, 5).toUpperCase()}`;
+    const orderCode = (activeBooking.invoiceNumber || activeBooking.id || "");
     const a = document.createElement("a");
     a.href = url;
     a.download = `${orderCode || "appointment"}-sanchez-services.ics`;
@@ -190,7 +193,7 @@ export default function UpcomingBookings({
 
     const b = activeBooking;
 
-    const orderCode = `CI-${(b.id || "").slice(0, 5).toUpperCase()}`;
+    const orderCode = (b.invoiceNumber || b.id || "");
 
     const propertyType = getBookingField(b, ["propertyType", "homeType"]);
     const bedrooms = getBookingField(b, ["bedrooms", "numBedrooms"], "—");
@@ -232,7 +235,7 @@ export default function UpcomingBookings({
     const endDate = toDate(b.endAt);
 
     const address =
-      b.address ||
+      b.addressText ||
       b.fullAddress ||
       (b.street && `${b.street}${b.city ? `, ${b.city}` : ""}`) ||
       "On file";
@@ -475,7 +478,7 @@ export default function UpcomingBookings({
         <CardContent className="space-y-4">
           {/* Deposit / repeat-client info banner (KEEP THIS) */}
           {hasBookings &&
-            (isRepeatClient ? (
+            (isRepeatClient && rules?.returningClientDepositAmount === 0 ? (
               // Repeat clients: keep the “no deposit required” info banner
               <div className="flex items-start gap-2 rounded-xl bg-emerald-50 border border-emerald-100 px-3 py-2 text-xs text-emerald-900">
                 <Info className="w-4 h-4 mt-0.5" />
@@ -492,7 +495,7 @@ export default function UpcomingBookings({
                 <p>
                   An{" "}
                   <span className="font-semibold">
-                    ${Number(depositAmount).toFixed(0)} non-refundable deposit
+                    ${Number(depositAmount).toFixed(0)} {depositPolicyPhrase(rules)}
                   </span>{" "}
                   is required to secure your first cleaning. Check your Payment
                   &amp; Deposit Info section for details.
@@ -536,9 +539,10 @@ export default function UpcomingBookings({
                   const now = new Date();
 
                   if (now <= freeCancelUntil) {
-                    cancelMessage = `Free to cancel until ${freeCancelUntil.toLocaleString(
-                      [],
+                    cancelMessage = `You can cancel or reschedule online until ${freeCancelUntil.toLocaleString(
+                      "en-US",
                       {
+                        timeZone: "America/New_York",
                         month: "short",
                         day: "numeric",
                         hour: "2-digit",
@@ -547,11 +551,11 @@ export default function UpcomingBookings({
                     )}`;
                   } else {
                     cancelMessage =
-                      "Deposit will be forfeited if this appointment is cancelled.";
+                      "Within 24 hours of the appointment — please contact us to make changes. Late cancellations may forfeit the deposit.";
                   }
                 }
 
-                const showDepositRequired = depositDue > 0 && !isRepeatClient;
+                const showDepositRequired = depositDue > 0;
 
                 const isConfirming = confirmCancelId === b.id;
 
@@ -618,22 +622,34 @@ export default function UpcomingBookings({
                             >
                               View details
                             </Button>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="border-plum/40 text-plum hover:bg-plum/5"
-                              onClick={() => handleAction("reschedule", b)}
-                            >
-                              Reschedule
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="border-red-200 text-red-600 hover:bg-red-50"
-                              onClick={() => setConfirmCancelId(b.id)}
-                            >
-                              Cancel
-                            </Button>
+                            {(b.permissions?.canPayDeposit || b.permissions?.canPayBalance) && (
+                              <Button size="sm" className="bg-gold text-white hover:bg-gold/90" onClick={() => handleAction("pay", b)}>
+                                {b.permissions?.canPayDeposit ? "Pay deposit" : "Pay balance"}
+                              </Button>
+                            )}
+                            {b.permissions?.canReschedule && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="border-plum/40 text-plum hover:bg-plum/5"
+                                onClick={() => handleAction("reschedule", b)}
+                              >
+                                Reschedule
+                              </Button>
+                            )}
+                            {b.permissions?.canCancel && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="border-red-200 text-red-600 hover:bg-red-50"
+                                onClick={() => handleAction("cancel", b)}
+                              >
+                                Cancel
+                              </Button>
+                            )}
+                            {b.permissions?.changeBlockedReason && (
+                              <p className="w-full text-[11px] text-plum/70">{b.permissions.changeBlockedReason}</p>
+                            )}
                             {onViewPayments && (
                               <Button
                                 size="sm"
