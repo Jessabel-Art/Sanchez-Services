@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { holidayName } from "@/lib/holidays";
 import { Input } from "@/components/ui/input";
 
 export default function BlackoutModal({
@@ -98,6 +99,7 @@ export default function BlackoutModal({
                 onChange={(e) => setStartDate(e.target.value)}
                 className="text-xs sm:text-sm"
               />
+              {holidayName(startDate) && <p className="mt-1 text-[11px] text-[#9A6B00]">Holiday: {holidayName(startDate)}</p>}
             </div>
             <div>
               <label htmlFor="blackout-end-date" className="block text-xs font-medium text-[#431039] mb-1 sm:mb-1">

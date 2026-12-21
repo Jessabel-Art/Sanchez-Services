@@ -125,7 +125,7 @@ const ServicesPage = () => {
                 <Button
                   asChild
                   variant="outline"
-                  className="rounded-full border-white/60 text-white hover:bg-white/10 transition-all focus-visible:ring-2 focus-visible:ring-white/70"
+                  className="rounded-full bg-transparent border-white/70 text-white hover:bg-white/10 hover:text-white transition-all focus-visible:ring-2 focus-visible:ring-white/70"
                 >
                   <Link to="/contact">Request Estimate</Link>
                 </Button>

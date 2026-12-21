@@ -21,7 +21,8 @@ import {
 } from "recharts";
 
 // Simple color set re-using brand vibes
-const COLORS = ["#6366f1", "#ec4899", "#22c55e", "#eab308", "#06b6d4", "#f97316"];
+// Brand palette: plum, gold and their tints (charts used generic blue/pink/green before).
+const COLORS = ["#580F41", "#C76AA7", "#7A2E62", "#E2A82B", "#9A6B00", "#D4AF37"];
 
 const STATUS_COLORS = {
   pending: "#eab308",
@@ -396,7 +397,7 @@ export default function DashboardHome({ onChangeView }) {
                       dataKey="value"
                       stroke={COLORS[2]}
                       strokeWidth={2}
-                      dot={false}
+                      dot={next7Series.length < 2 ? { r: 3, fill: COLORS[2] } : false}
                     />
                   </LineChart>
                 </ResponsiveContainer>

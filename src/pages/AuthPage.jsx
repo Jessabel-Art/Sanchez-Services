@@ -148,16 +148,16 @@ export default function AuthPage() {
         </div>
 
         <Tabs value={tab} onValueChange={setTab} className="w-full">
-          <TabsList className="grid w-full grid-cols-2 rounded-full bg-white p-1">
+          <TabsList className="grid w-full grid-cols-2 rounded-full bg-plum/10 p-1 h-auto">
             <TabsTrigger
               value="login"
-              className="rounded-full data-[state=active]:bg-white data-[state=active]:shadow"
+              className="rounded-full py-2 text-plum/70 data-[state=active]:bg-white data-[state=active]:text-plum data-[state=active]:font-semibold data-[state=active]:shadow"
             >
               Sign In
             </TabsTrigger>
             <TabsTrigger
               value="signup"
-              className="rounded-full data-[state=active]:bg-white data-[state=active]:shadow"
+              className="rounded-full py-2 text-plum/70 data-[state=active]:bg-white data-[state=active]:text-plum data-[state=active]:font-semibold data-[state=active]:shadow"
             >
               Create Account
             </TabsTrigger>

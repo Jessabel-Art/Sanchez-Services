@@ -37,7 +37,7 @@ const About = () => {
             <img
               src={mascotImg}
               alt="Sanchez Services mascot"
-              className="drop-shadow-md max-w-[460px] w-full h-auto"
+              className="drop-shadow-md max-w-[240px] sm:max-w-[340px] lg:max-w-[460px] w-full h-auto"
               loading="eager"
             />
           </motion.div>

@@ -1,5 +1,6 @@
 // src/pages/admin/components/BookingModal.jsx — admin create / edit booking.
 // Pricing, availability and conflict checks all run on the server; the form only collects input.
+import { holidayName } from "@/lib/holidays";
 import React from "react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -284,6 +285,7 @@ export function BookingModal({ open, initial, defaults, onClose, onSave }) {
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3">
                   <Field id="bm-date" label="Date">
                     <Input id="bm-date" type="date" value={form.date} onChange={(e) => set({ date: e.target.value })} className="bg-white mt-1 text-sm" />
+                    {holidayName(form.date) && <p className="mt-1 text-[11px] text-[#9A6B00]">Holiday: {holidayName(form.date)}</p>}
                   </Field>
                   <Field id="bm-time" label="Start time">
                     <Input id="bm-time" type="time" step="900" value={form.time} onChange={(e) => set({ time: e.target.value })} className="bg-white mt-1 text-sm" />

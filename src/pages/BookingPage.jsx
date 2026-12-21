@@ -14,14 +14,19 @@ import { Home, Sparkles, Truck, Building, Clock, ChevronRight, Tag, Info, AlertC
 import { format } from 'date-fns';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Checkbox } from '@/components/ui/checkbox';
+import { holidayDates, holidayName } from '@/lib/holidays';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { ADD_ONS, FREQUENCIES, SERVICES } from '@/data/services';
 import { useAuth } from '@/context/AuthContext';
 import { apiGet, apiPost, qs } from '@/lib/api';
 import { normalizeBooking, dateKey as toDateKey } from '@/lib/model';
+import { formatPhoneForDisplay } from '@/lib/contactModel';
 
 // ----- Constants -----
+// Holidays are only marked on the calendar; whether a date is open is decided by the owner's schedule.
+const HOLIDAY_YEAR = new Date().getFullYear();
+const HOLIDAY_DATES = holidayDates([HOLIDAY_YEAR, HOLIDAY_YEAR + 1]);
 const SERVICE_ICONS = { Home, Sparkles, Truck, Building };
 const services = SERVICES.map((service) => ({
   id: service.slug,
@@ -176,7 +181,7 @@ const BookingPage = () => {
           firstName: first || '',
           lastName: rest.join(' '),
           email: b.contact?.email || '',
-          phone: b.contact?.phone || '',
+          phone: formatPhoneForDisplay(b.contact?.phone || ''),
           street: b.address?.line1 || '',
           city: b.address?.city || '',
           state: b.address?.state || '',
@@ -216,7 +221,7 @@ const BookingPage = () => {
           email: profile.email || user.email,
           firstName: prev.firstName || first || '',
           lastName: prev.lastName || rest.join(' '),
-          phone: prev.phone || profile.phone || '',
+          phone: prev.phone || formatPhoneForDisplay(profile.phone || ''),
           ...(def && !prev.street
             ? { street: def.line1, city: def.city, state: def.state, zip: def.zip, accessNotes: prev.accessNotes || def.accessInstructions || '' }
             : {}),
@@ -914,14 +919,19 @@ const BookingPage = () => {
                         today.setHours(0, 0, 0, 0);
                         return date < today || unavailableDates.has(format(date, 'yyyy-MM-dd'));
                       }}
+                      modifiers={{ holiday: HOLIDAY_DATES }}
+                      modifiersClassNames={{ holiday: 'ss-holiday' }}
                       className="rounded-md border bg-white"
                       classNames={{
                         day_selected:
-                          'bg-gold text-white hover:bg-gold hover:text-white focus:bg-gold focus:text-white',
+                          '!bg-[#D4AF37] !text-white font-semibold',
                         day_today: 'border border-gold/50',
                         nav_button: 'hover:bg-gold/10',
                       }}
                     />
+                    <p className="mt-2 flex items-center gap-1.5 text-[11px] text-plum/60">
+                      <span className="inline-block h-1.5 w-1.5 rounded-full bg-gold" aria-hidden="true" /> Holiday
+                    </p>
                     {errors.date && (
                       <p className="text-xs text-red-600 mt-2">{errors.date}</p>
                     )}
@@ -949,6 +959,12 @@ const BookingPage = () => {
                     <p className="text-sm text-plum/70 mb-2">
                       On {form.date ? format(form.date, 'PPP') : 'your selected date'}
                     </p>
+                    {form.date && holidayName(form.date) && (
+                      <p className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-gold/10 px-2.5 py-1 text-xs text-plum">
+                        <span className="inline-block h-1.5 w-1.5 rounded-full bg-gold" aria-hidden="true" />
+                        {holidayName(form.date)}
+                      </p>
+                    )}
                     <RadioGroup
                       value={form.time}
                       onValueChange={(v) => handleFormChange('time', v)}
@@ -1078,7 +1094,7 @@ const BookingPage = () => {
                   {/* ⚖️ Disclaimer before the button */}
                   <div className="rounded-xl border border-gold/30 bg-rose-50 p-4 -mt-1">
                     <div className="flex items-start gap-3">
-                      <AlertCircle className="w-5 h-5 text-gold mt-0.5" />
+                      <AlertCircle className="w-5 h-5 shrink-0 text-gold mt-0.5" aria-hidden="true" />
                       <div className="text-sm text-plum/80">
                         <p className="font-semibold text-plum">
                           Important: estimates are not final quotes.

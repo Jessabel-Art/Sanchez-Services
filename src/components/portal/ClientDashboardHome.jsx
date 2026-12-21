@@ -538,7 +538,7 @@ function DashboardHeroSummary({ yearBookings, totalBookings, avgRating }) {
 
       {/* Stats card - plum background, white text */}
       <div className="bg-plum rounded-2xl px-4 py-3 shadow-sm max-w-xl w-full">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs sm:text-sm">
+        <div className="grid grid-cols-3 items-start gap-2 sm:flex sm:items-center sm:justify-between sm:gap-3 text-xs sm:text-sm">
           <HeroMetric label="Cleanings this year" value={yearBookings} />
           <HeroMetric label="All-time cleanings" value={totalBookings} />
           <HeroMetric label="Your rating" value={avgRating ?? "—"} icon={Star} />
@@ -550,13 +550,13 @@ function DashboardHeroSummary({ yearBookings, totalBookings, avgRating }) {
 
 function HeroMetric({ label, value, icon: Icon }) {
   return (
-    <div className="flex items-center gap-2 text-white">
-      {Icon && <Icon className="w-3.5 h-3.5 text-gold" />}
-      <div className="flex flex-col">
-        <span className="text-xs uppercase tracking-wide text-white/70">
+    <div className="flex items-center gap-2 text-white min-w-0">
+      {Icon && <Icon className="hidden sm:block w-3.5 h-3.5 text-gold shrink-0" aria-hidden="true" />}
+      <div className="flex flex-col min-w-0">
+        <span className="text-[10px] sm:text-xs uppercase tracking-wide text-white/70 leading-tight">
           {label}
         </span>
-        <span className="text-sm font-semibold text-white">{value}</span>
+        <span className="text-base sm:text-sm font-semibold text-white">{value}</span>
       </div>
     </div>
   );

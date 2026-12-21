@@ -373,7 +373,7 @@ const ContactSection = () => {
                 <div className="rounded-xl border border-gold/30 bg-rose-50 p-3 sm:p-4">
                   <div className="flex items-start gap-2 sm:gap-3">
                     <div className="mt-0.5">
-                      <AlertCircle className="w-5 h-5 text-gold" />
+                      <AlertCircle className="w-5 h-5 shrink-0 text-gold" aria-hidden="true" />
                     </div>
                     <div className="text-xs sm:text-sm text-plum/80">
                       <p className="font-semibold text-plum">

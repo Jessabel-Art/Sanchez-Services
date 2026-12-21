@@ -1,9 +1,10 @@
 // src/components/sections/Testimonials.jsx
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Star } from 'lucide-react';
+import { Star, BadgeCheck } from 'lucide-react';
+import { apiGet } from '@/lib/api';
 import {
   Carousel,
   CarouselContent,
@@ -76,8 +77,40 @@ const REVIEWS = [
 
 const GOOGLE_REVIEW_LINK = 'https://share.google/PMwss9jKLHqMSjc9C';
 
+/** Reviews clients left in their portal after a visit, once the owner approves them (Admin → Reviews). */
+function useApprovedReviews() {
+  const [list, setList] = useState([]);
+  useEffect(() => {
+    let alive = true;
+    apiGet('/reviews')
+      .then((r) => {
+        if (!alive) return;
+        setList(
+          (r.reviews || [])
+            .filter((x) => x.comment && x.comment.trim().length > 0)
+            .slice(0, 12)
+            .map((x, i) => ({
+              id: `online-${i}`,
+              name: x.displayName || 'Verified client',
+              rating: Math.max(1, Math.min(5, Number(x.rating) || 5)),
+              source: x.serviceName ? `Verified booking · ${x.serviceName}` : 'Verified booking',
+              verified: true,
+              body: x.comment.trim(),
+            }))
+        );
+      })
+      .catch(() => {}); // the screenshot reviews still show if this fails
+    return () => {
+      alive = false;
+    };
+  }, []);
+  return list;
+}
+
 export default function Testimonials() {
   const reduceMotion = useReducedMotion();
+  const online = useApprovedReviews();
+  const reviews = [...online, ...REVIEWS];
 
   return (
     <section className="py-12 sm:py-16 md:py-20 px-3 sm:px-4 bg-[var(--band-bg)]">
@@ -107,17 +140,20 @@ export default function Testimonials() {
           transition={{ duration: reduceMotion ? 0 : 0.6, delay: reduceMotion ? 0 : 0.1 }}
           viewport={reduceMotion ? undefined : { once: true }}
         >
-          <Carousel className="w-full max-w-3xl mx-auto" opts={{ loop: true }}>
+          <Carousel className="w-full max-w-5xl mx-auto" opts={{ loop: true, align: "start" }}>
             <CarouselContent>
-              {REVIEWS.map((r) => (
-                <CarouselItem key={r.id}>
+              {reviews.map((r) => (
+                <CarouselItem key={r.id} className="md:basis-1/2 lg:basis-1/3">
                   {/* group + relative lets us reveal a hover preview */}
-                  <Card className="bg-white border-gold/20 shadow-md overflow-visible">
-                    <CardContent className="p-4 sm:p-5 md:p-6 relative group">
+                  <Card className="h-full bg-white border-gold/20 shadow-sm overflow-visible">
+                    <CardContent className="h-full flex flex-col p-4 sm:p-5 md:p-6 relative group">
                       <div className="flex items-center justify-between mb-2 sm:mb-3">
                         <div>
                           <p className="font-semibold text-sm sm:text-base text-plum">{r.name}</p>
-                          <p className="text-xs text-plum/60">{r.source}</p>
+                          <p className="text-xs text-plum/60 flex items-center gap-1">
+                            {r.verified && <BadgeCheck className="w-3.5 h-3.5 text-gold" aria-hidden="true" />}
+                            {r.source}
+                          </p>
                         </div>
                         <div className="flex items-center gap-1">
                           {Array.from({ length: 5 }).map((_, i) => (
@@ -129,11 +165,12 @@ export default function Testimonials() {
                         </div>
                       </div>
 
-                      <blockquote className="italic text-xs sm:text-sm md:text-base text-plum/90 leading-relaxed">
+                      <blockquote className="flex-1 text-sm text-plum/90 leading-relaxed">
                         "{r.body}"
                       </blockquote>
 
                       {/* View screenshot link + hover preview */}
+                      {r.screenshot && (
                       <div className="mt-3 sm:mt-4 inline-block relative">
                         <a
                           href={r.screenshot}
@@ -166,6 +203,7 @@ export default function Testimonials() {
                           </div>
                         </motion.div>
                       </div>
+                      )}
                     </CardContent>
                   </Card>
                 </CarouselItem>

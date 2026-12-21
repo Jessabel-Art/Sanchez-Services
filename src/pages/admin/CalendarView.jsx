@@ -21,6 +21,7 @@ import { BookingModal } from "./components/BookingModal";
 import { RescheduleModal } from "./components/RescheduleModal";
 import { apiDelete, apiGet, apiPost, qs } from "@/lib/api";
 import { useApiQuery } from "@/hooks/useApiQuery";
+import { holidayName } from "@/lib/holidays";
 import { normalizeBooking, dateKey as tzDateKey, timeKey, fmtDate, fmtTime, toDate, statusLabel } from "@/lib/model";
 
 const localizer = dateFnsLocalizer({ format, parse, startOfWeek, getDay, locales: { "en-US": enUS } });
@@ -222,9 +223,16 @@ export default function CalendarView() {
   const MonthDateHeader = ({ label, date }) => {
     const k = cellKey(date);
     const count = (eventsByDay.get(k) || []).length;
+    const holiday = holidayName(k);
     return (
-      <div className="flex items-center justify-between w-full">
-        <span className={blackoutDays.has(k) ? "ss-blackout-dateheader" : selectedKeys.has(k) ? "font-semibold text-[#431039]" : ""}>{label}</span>
+      <div className="flex items-center justify-between w-full gap-1 min-w-0" title={holiday || undefined}>
+        <span className="flex items-center gap-1 min-w-0">
+          <span className={blackoutDays.has(k) ? "ss-blackout-dateheader" : selectedKeys.has(k) ? "font-semibold text-[#431039]" : ""}>{label}</span>
+          {holiday && (
+            <span className={`hidden sm:inline truncate text-[9px] leading-none font-medium ${blackoutDays.has(k) ? "text-white/80" : "text-[#9A6B00]"}`}>{holiday}</span>
+          )}
+          {holiday && <span className="sm:hidden inline-block h-1.5 w-1.5 rounded-full bg-[#E2A82B]" aria-label={holiday} />}
+        </span>
         {count > 0 && (
           <span className="ml-1 inline-flex items-center justify-center rounded-full text-[9px] leading-none px-1.5 py-0.5 font-semibold" style={{ backgroundColor: "#E2A82B", color: "#431039" }}>
             {count}
