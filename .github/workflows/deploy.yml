@@ -8,12 +8,22 @@ permissions:
   contents: write
 
 jobs:
+  # Until the PHP backend is live on Hostinger, merging to main must NOT publish the new site.
+  # This job explains why publishing was skipped (a neutral result, not a failure).
+  waiting-for-backend:
+    if: ${{ vars.PHP_BACKEND_READY != 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publishing skipped on purpose
+        run: |
+          echo "::notice title=Live site not changed::Publishing is paused until the PHP backend is live on Hostinger. When it is, set the repository variable PHP_BACKEND_READY=true (Settings → Secrets and variables → Actions → Variables) and re-run this workflow. See docs/CUTOVER_RUNBOOK.md."
+
   build-and-deploy:
+    if: ${{ vars.PHP_BACKEND_READY == 'true' }}
     runs-on: ubuntu-latest
 
-    # Safety gate: the new frontend needs the PHP API to be live on the server first.
-    # Set the repository variable PHP_BACKEND_READY=true only after the backend, database and
-    # config are in place (see docs/CUTOVER_RUNBOOK.md). Until then this job refuses to publish.
+    # Runs only when the repository variable PHP_BACKEND_READY is 'true' (set after the backend,
+    # database and config are live on Hostinger — see docs/CUTOVER_RUNBOOK.md).
     env:
       SS_APP_ROOT: ${{ vars.SS_APP_ROOT }}   # absolute path of ss-app on the server, e.g. /home/<user>/ss-app
 
@@ -26,12 +36,6 @@ jobs:
         with:
           node-version: 20
           cache: npm
-
-      - name: Refuse to publish before the PHP backend is ready
-        if: ${{ vars.PHP_BACKEND_READY != 'true' }}
-        run: |
-          echo "PHP_BACKEND_READY is not 'true' — not publishing. See docs/CUTOVER_RUNBOOK.md." >&2
-          exit 1
 
       - name: Install & build
         run: |
