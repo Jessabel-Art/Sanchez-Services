@@ -157,7 +157,7 @@ const ServicesPage = () => {
                 viewport={reduceMotion ? undefined : { once: true }}
                 className="flex"
               >
-                <Card className="bg-white/90 border-gold/20 w-full flex flex-col transition-all duration-300 hover:shadow-lg hover:-translate-y-1 relative overflow-hidden">
+                <Card className="bg-white border-gold/20 w-full flex flex-col transition-all duration-300 hover:shadow-lg hover:-translate-y-1 relative overflow-hidden">
                   {svc.popular && (
                     <div className="absolute top-2 right-2 sm:top-3 sm:right-3 inline-flex items-center gap-1 rounded-full bg-amber-100 text-amber-700 px-2 py-0.5 sm:px-2.5 sm:py-1 text-[10px] sm:text-xs font-semibold">
                       <Crown className="w-3 h-3 sm:w-3.5 sm:h-3.5" /> Most Popular
@@ -288,7 +288,7 @@ const ServicesPage = () => {
             {SERVICES.map((s) => {
               const Icon = ICONS[s.icon] || Home;
               return (
-                <Card key={s.slug} className="bg-white/90 border-gold/20 transition-all hover:shadow-sm hover:-translate-y-0.5">
+                <Card key={s.slug} className="bg-white border-gold/20 transition-all hover:shadow-sm hover:-translate-y-0.5">
                   <CardContent className="p-4 sm:p-5">
                     <div className="flex items-center gap-2 sm:gap-3 mb-2 sm:mb-3">
                       <Icon className="w-4 h-4 sm:w-5 sm:h-5 text-gold" aria-hidden="true" />

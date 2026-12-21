@@ -10,6 +10,30 @@
   --plum: #580F41;
   --gold: #D4AF37;
   --white: #FFFFFF;
+
+  /* Theme tokens used by the shared UI parts (dropdowns, dialogs, popovers, toasts).
+     They were never defined, which left those surfaces fully transparent.
+     Values are "H S% L%" triplets because Tailwind wraps them in hsl(). */
+  --background: 0 0% 100%;          /* white */
+  --foreground: 319 71% 20%;        /* plum #580F41 */
+  --popover: 0 0% 100%;
+  --popover-foreground: 319 71% 20%;
+  --card: 0 0% 100%;
+  --card-foreground: 319 71% 20%;
+  --primary: 319 71% 20%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 350 33% 95%;         /* blush band */
+  --secondary-foreground: 319 71% 20%;
+  --muted: 350 33% 95%;
+  --muted-foreground: 319 25% 38%;
+  --accent: 350 45% 93%;            /* hover/selected row in menus */
+  --accent-foreground: 319 71% 20%;
+  --destructive: 0 72% 45%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 330 30% 88%;
+  --input: 330 30% 82%;
+  --ring: 46 65% 52%;               /* gold */
+  --radius: 0.75rem;
 }
 
 body {

@@ -117,7 +117,7 @@ const Header = () => {
   };
 
   return (
-    <header className="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-plum/10 shadow-[0_1px_12px_rgba(88,15,65,0.06)]">
+    <header className="sticky top-0 z-50 bg-white border-b border-plum/10 shadow-[0_1px_12px_rgba(88,15,65,0.06)]">
       {/* Utility bar: contact essentials, desktop only */}
       <div className="hidden md:block bg-plum text-white/90 text-xs">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-8 flex items-center justify-between">
@@ -231,7 +231,7 @@ const Header = () => {
             initial="closed"
             animate="open"
             exit="closed"
-            className="md:hidden absolute top-full left-0 w-full bg-white/98 backdrop-blur-lg shadow-xl border-b border-plum/10"
+            className="md:hidden absolute top-full left-0 w-full bg-white shadow-xl border-b border-plum/10"
           >
             <div className="flex flex-col items-center space-y-4 py-8">
               <h2 id="mobile-menu-title" className="sr-only">

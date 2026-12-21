@@ -149,7 +149,7 @@ export default function Testimonials() {
                           initial={reduceMotion ? false : { opacity: 0, scale: 0.95, y: 6 }}
                           whileHover={{}}
                           // group-hover from the card OR hover from the link container
-                          className="pointer-events-none absolute left-0 top-7 sm:left-auto sm:right-0 z-50 w-[260px] sm:w-[340px] rounded-xl shadow-2xl border border-plum/10 bg-white/95 backdrop-blur overflow-hidden
+                          className="pointer-events-none absolute left-0 top-7 sm:left-auto sm:right-0 z-50 w-[260px] sm:w-[340px] rounded-xl shadow-2xl border border-plum/10 bg-white overflow-hidden
                                      opacity-0 scale-95 translate-y-1 group-hover:opacity-100 group-hover:scale-100 group-hover:translate-y-0
                                      hover:opacity-100 hover:scale-100 hover:translate-y-0 transition-all duration-200 ease-out"
                         >
