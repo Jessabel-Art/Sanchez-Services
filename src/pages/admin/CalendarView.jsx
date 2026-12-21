@@ -25,6 +25,8 @@ import { normalizeBooking, dateKey as tzDateKey, timeKey, fmtDate, fmtTime, toDa
 
 const localizer = dateFnsLocalizer({ format, parse, startOfWeek, getDay, locales: { "en-US": enUS } });
 const DnDCalendar = withDragAndDrop(Calendar);
+/** "2027-01-11" -> "Mon, Jan 11, 2027" (business-date keys are plain dates, no time zone). */
+const fmtKey = (k) => format(parse(k, "yyyy-MM-dd", new Date()), "EEE, MMM d, yyyy");
 
 const STATUS_ORDER = ["pending_payment", "pending", "confirmed", "completed", "cancelled", "declined"];
 const STATUS_COLORS = {
@@ -116,6 +118,12 @@ export default function CalendarView() {
   );
   const bookings = q.data?.bookings || [];
   const blackouts = q.data?.blackouts || [];
+  // All upcoming blocked time (not just the month on screen), so it can be found and removed without hunting.
+  const upcomingQ = useApiQuery(async () => (await apiGet("/admin/blackouts")).blackouts, []);
+  const todayKey = tzDateKey(new Date());
+  const upcomingBlackouts = (upcomingQ.data || [])
+    .filter((x) => (x.allDay ? x.endDateExclusive > todayKey : new Date(x.endAt) > new Date()))
+    .slice(0, 12);
 
   const events = React.useMemo(
     () =>
@@ -432,30 +440,33 @@ export default function CalendarView() {
                 );
               })}
             </ul>
-            {selectedRange && (
-              <>
-                <h4 className="font-semibold text-plum mb-1 text-xs sm:text-sm">Blackouts in selection</h4>
-                {sidebarBlackouts.length === 0 ? (
-                  <p className="text-xs text-plum/70">None.</p>
-                ) : (
-                  <ul className="space-y-1">
-                    {sidebarBlackouts.map((x) => (
-                      <li key={x.id} className="flex items-center justify-between gap-2 text-xs border rounded p-1.5">
-                        <span>
-                          {x.allDay
-                            ? `${x.startDate}${addKeyDays(x.startDate, 1) !== x.endDateExclusive ? ` → ${addKeyDays(x.endDateExclusive, -1)}` : ""} (all day)`
-                            : `${fmtDate(x.startAt)} ${fmtTime(x.startAt)}–${fmtTime(x.endAt)}`}
-                          {x.reason ? ` · ${x.reason}` : ""}
-                        </span>
-                        <Button size="sm" variant="ghost" className="h-6 text-rose-700" onClick={() => removeBlackout(x)}>
-                          Remove
-                        </Button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </>
-            )}
+            {(() => {
+              const list = selectedRange ? sidebarBlackouts : upcomingBlackouts;
+              return (
+                <>
+                  <h4 className="font-semibold text-plum mb-1 text-xs sm:text-sm">{selectedRange ? "Blocked time in selection" : "Upcoming blocked time"}</h4>
+                  {list.length === 0 ? (
+                    <p className="text-xs text-plum/70">None.</p>
+                  ) : (
+                    <ul className="space-y-1">
+                      {list.map((x) => (
+                        <li key={x.id} className="flex items-center justify-between gap-2 text-xs border rounded p-1.5 bg-white">
+                          <span>
+                            {x.allDay
+                              ? `${fmtKey(x.startDate)}${addKeyDays(x.startDate, 1) !== x.endDateExclusive ? ` → ${fmtKey(addKeyDays(x.endDateExclusive, -1))}` : ""} (all day)`
+                              : `${fmtDate(x.startAt)} ${fmtTime(x.startAt)}–${fmtTime(x.endAt)}`}
+                            {x.reason ? ` · ${x.reason}` : ""}
+                          </span>
+                          <Button size="sm" variant="ghost" className="h-6 text-rose-700" onClick={() => removeBlackout(x)} aria-label={`Remove blocked time${x.reason ? ` (${x.reason})` : ""}`}>
+                            Remove
+                          </Button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </>
+              );
+            })()}
           </aside>
         </div>
       </div>

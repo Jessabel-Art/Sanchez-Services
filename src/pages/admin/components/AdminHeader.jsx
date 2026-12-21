@@ -39,6 +39,8 @@ const AdminHeader = ({ activeView, user }) => {
           onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
           className="lg:hidden inline-flex items-center justify-center p-1.5 rounded-lg text-[#431039] hover:bg-[#F5F1F4] transition-colors"
           title="Toggle menu"
+          aria-label={mobileMenuOpen ? "Close admin menu" : "Open admin menu"}
+          aria-expanded={mobileMenuOpen}
         >
           {mobileMenuOpen ? (
             <X className="w-5 h-5" />

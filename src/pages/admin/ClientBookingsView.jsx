@@ -367,7 +367,7 @@ export default function ClientBookingsView() {
         <div className="flex-1 flex flex-col min-w-0">
           <AdminHeader activeView="clients" user={user} />
 
-          <main className="flex-1 px-6 py-4 lg:px-10 lg:py-6 bg-[#FFF7FB]">
+          <div className="flex-1 px-6 py-4 lg:px-10 lg:py-6 bg-[#FFF7FB]">
             {/* Back link */}
             <button
               type="button"
@@ -684,7 +684,7 @@ export default function ClientBookingsView() {
                 </div>
               )}
             </div>
-          </main>
+          </div>
 
               {/* Booking details modal */}
               <BookingDetailsModal
