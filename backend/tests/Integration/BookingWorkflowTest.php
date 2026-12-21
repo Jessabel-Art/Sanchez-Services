@@ -477,4 +477,68 @@ final class BookingWorkflowTest extends IntegrationTestCase
         $this->assertSame(0, $sys['email']['queued']);
         $this->assertTrue($sys['stripe']['configured']);
     }
+
+    public function testAdminCanDeleteTestDataButNeverPaymentRecords(): void
+    {
+        $c = $this->registerClient('tester@example.test');
+        $admin = $this->adminClient();
+        $uid = $this->userId('tester@example.test');
+        $this->assertSame(200, $c->post('/api/me/addresses', ['line1' => '1 Test St', 'city' => 'Providence', 'state' => 'RI', 'zip' => '02903'])['status']);
+
+        // Waiting for an online deposit: refused (a payment could still arrive).
+        $a = $this->book($c, self::nextWeekday(2, 8), '09:00')['json']['booking'];
+        $r = $admin->send('DELETE', '/api/admin/bookings/' . $a['id']);
+        $this->assertSame('failed-precondition', $r['json']['error']['code'] ?? null, $r['body']);
+        $this->assertSame('failed-precondition', $admin->send('DELETE', '/api/admin/clients/' . $uid)['json']['error']['code'] ?? null);
+
+        // Cancelled test booking with no money: deleted with its history, emails and payment page.
+        $sid = $this->lastSessionId();
+        $this->assertSame(200, $admin->post('/api/admin/bookings/' . $a['id'] . '/status', ['status' => 'cancelled', 'reason' => 'test', 'notifyClient' => false])['status']);
+        $r = $admin->send('DELETE', '/api/admin/bookings/' . $a['id']);
+        $this->assertSame(200, $r['status'], $r['body']);
+        $this->assertSame(404, $admin->get('/api/admin/bookings/' . $a['id'])['status']);
+        $this->assertSame(0, (int) static::$app->db->scalar('SELECT COUNT(*) FROM booking_history h LEFT JOIN bookings b ON b.id = h.booking_id WHERE b.id IS NULL'));
+        $this->assertSame(0, (int) static::$app->db->scalar('SELECT COUNT(*) FROM email_outbox WHERE booking_id IS NOT NULL AND booking_id NOT IN (SELECT id FROM bookings)'));
+        $this->assertSame('expired', $this->stripeState()['sessions'][$sid]['status']);
+        $this->assertSame('booking_delete', static::$app->db->scalar("SELECT action FROM audit_log WHERE entity_id = ? ORDER BY id DESC LIMIT 1", [$a['id']]));
+
+        // A booking with a recorded payment is kept for the books; a voided (mistaken) entry is not a blocker.
+        $b = $this->book($c, self::nextWeekday(3, 8), '11:00')['json']['booking'];
+        $paid = $admin->post('/api/admin/bookings/' . $b['id'] . '/payments', ['amount' => 50, 'method' => 'cash', 'purpose' => 'deposit']);
+        $this->assertSame(200, $paid['status'], $paid['body']);
+        $r = $admin->send('DELETE', '/api/admin/bookings/' . $b['id']);
+        $this->assertSame('failed-precondition', $r['json']['error']['code'] ?? null);
+        $this->assertStringContainsString('payment records', $r['json']['error']['message']);
+        // ... and while it is upcoming, its client cannot be deleted either.
+        $this->assertSame('failed-precondition', $admin->send('DELETE', '/api/admin/clients/' . $uid)['json']['error']['code'] ?? null);
+        // Make it a past, completed job (as imported history would be).
+        static::$app->db->run("UPDATE bookings SET status = 'completed', start_at = start_at - INTERVAL 30 DAY, end_at = end_at - INTERVAL 30 DAY WHERE ref = ?", [$b['id']]);
+
+        $v = $this->book($c, self::nextWeekday(4, 8), '13:00')['json']['booking'];
+        $vp = $admin->post('/api/admin/bookings/' . $v['id'] . '/payments', ['amount' => 50, 'method' => 'zelle', 'purpose' => 'deposit'])['json']['booking'];
+        $this->assertSame(200, $admin->post('/api/admin/payments/' . $vp['payments'][0]['id'] . '/void', ['reason' => 'entered by mistake'])['status']);
+
+        // Only clients can be deleted, never yourself or another admin; clients cannot delete anything.
+        $this->assertSame(403, $c->send('DELETE', '/api/admin/clients/' . $uid)['status']);
+        $this->assertSame(403, $c->send('DELETE', '/api/admin/bookings/' . $b['id'])['status']);
+        $this->assertSame(403, $admin->send('DELETE', '/api/admin/clients/' . $this->userId('boss@example.test'))['status']);
+        $this->registerClient('second-admin@example.test');
+        $this->makeAdmin('second-admin@example.test');
+        $this->assertSame(403, $admin->send('DELETE', '/api/admin/clients/' . $this->userId('second-admin@example.test'))['status']);
+
+        // Deleting the client removes the login, profile, addresses and unpaid bookings; the paid booking stays.
+        $r = $admin->send('DELETE', '/api/admin/clients/' . $uid);
+        $this->assertSame(200, $r['status'], $r['body']);
+        $this->assertSame([$v['id']], $r['json']['deletedBookings']);
+        $this->assertSame([$b['id']], $r['json']['keptBookings']);
+        $this->assertSame(0, (int) static::$app->db->scalar('SELECT COUNT(*) FROM users WHERE id = ?', [$uid]));
+        $this->assertSame(0, (int) static::$app->db->scalar('SELECT COUNT(*) FROM addresses WHERE user_id = ?', [$uid]));
+        $kept = static::$app->db->one('SELECT user_id, amount_paid FROM bookings WHERE ref = ?', [$b['id']]);
+        $this->assertNull($kept['user_id']);
+        $this->assertSame(50.0, (float) $kept['amount_paid']);
+        $this->assertSame(1, (int) static::$app->db->scalar("SELECT COUNT(*) FROM payments p JOIN bookings b ON b.id = p.booking_id WHERE b.ref = ?", [$b['id']]));
+        $this->assertSame(0, (int) static::$app->db->scalar('SELECT COUNT(*) FROM email_outbox WHERE LOWER(to_email) = ?', ['tester@example.test']));
+        $this->assertSame(401, $c->get('/api/me/addresses')['status'], 'the deleted account is signed out');
+        $this->assertNotSame(200, $this->client()->post('/api/auth/login', ['email' => 'tester@example.test', 'password' => 'correct-horse-1'])['status']);
+    }
 }

@@ -369,6 +369,111 @@ final class AdminController
         return $this->client($r);
     }
 
+    // ------------------------------------------------------------------ deleting test / stale data
+    //
+    // Money records are never deleted. A booking with a recorded payment (card, cash, imported...) stays
+    // for the books: cancel it instead. Payment entries the admin voided as mistakes go with the booking.
+
+    /** Why this booking cannot be deleted, or null when it can. */
+    private function bookingDeleteBlocker(array $b): ?string
+    {
+        $no = self::bookingNo($b);
+        if ($b['status'] === 'pending_payment') {
+            return "Booking {$no} is waiting for an online deposit. Wait for the payment window to close (about 35 minutes) or cancel it first.";
+        }
+        $paid = $this->app->db->one("SELECT COUNT(*) AS n FROM payments WHERE booking_id = ? AND status = 'succeeded'", [(int) $b['id']]);
+        if ((int) ($paid['n'] ?? 0) > 0) {
+            return "Booking {$no} has payment records, which are kept for your books. Cancel it instead of deleting it.";
+        }
+        return null;
+    }
+
+    /** The number the owner sees on invoices and in the admin (e.g. #SS-2026-000004). */
+    private static function bookingNo(array $b): string
+    {
+        return '#' . ($b['invoice_number'] ?: $b['ref']);
+    }
+
+    /** Deletes one booking and everything that only belongs to it. Caller holds a transaction. */
+    private function purgeBooking(array $b): void
+    {
+        $id = (int) $b['id'];
+        $this->app->db->run('DELETE FROM email_outbox WHERE booking_id = ?', [$id]);
+        $this->app->db->run("DELETE FROM payments WHERE booking_id = ? AND status = 'voided'", [$id]);
+        $this->app->db->run('DELETE FROM bookings WHERE id = ?', [$id]); // history + checkout sessions cascade; reviews keep their text
+    }
+
+    public function deleteBooking(Request $r): Response
+    {
+        $a = $this->admin();
+        $b = $this->app->repo->byRef($r->param('ref')) ?? throw HttpError::notFound('Booking not found.');
+        if ($why = $this->bookingDeleteBlocker($b)) {
+            throw new HttpError('failed-precondition', $why);
+        }
+        $this->app->checkout->expireOpenSessions((int) $b['id']); // no payment page may stay open for a deleted booking
+        $this->app->db->transaction(function () use ($r, $a) {
+            $b = $this->app->repo->byRef($r->param('ref'), true) ?? throw HttpError::notFound('Booking not found.');
+            if ($why = $this->bookingDeleteBlocker($b)) {
+                throw new HttpError('failed-precondition', $why);
+            }
+            $this->purgeBooking($b);
+            $this->audit($a, 'booking_delete', 'booking', $b['ref'], [
+                'status' => $b['status'], 'start' => $b['start_at'], 'client' => $b['contact_email'] ?? null, 'total' => $b['total_price'],
+            ], $r);
+        });
+        return Response::json(['ok' => true]);
+    }
+
+    /**
+     * Deletes a client account: login, profile, saved addresses, and every booking of theirs that can be deleted.
+     * Bookings with payment records are kept (they stay in Bookings/Payments under the client's name and email).
+     */
+    public function deleteClient(Request $r): Response
+    {
+        $a = $this->admin();
+        $id = (int) $r->param('id');
+        $u = $this->app->users->rowById($id) ?? throw HttpError::notFound('Client not found.');
+        if ($id === $a->id) {
+            throw HttpError::denied('You cannot delete your own account.');
+        }
+        if ($u['role'] !== 'client') {
+            throw HttpError::denied('Admin and owner accounts cannot be deleted here.');
+        }
+        $email = (string) $u['email_lower'];
+        $find = fn (bool $lock) => $this->app->db->all(
+            'SELECT * FROM bookings WHERE user_id = ? OR (user_id IS NULL AND contact_email_lower = ?)' . ($lock ? ' FOR UPDATE' : ''),
+            [$id, $email]
+        );
+        foreach ($find(false) as $b) {
+            if ($b['status'] === 'pending_payment') {
+                throw new HttpError('failed-precondition', "This client has a booking (" . self::bookingNo($b) . ") waiting for an online deposit. Wait for the payment window to close (about 35 minutes), then delete.");
+            }
+            if (in_array($b['status'], ['pending', 'confirmed'], true) && (string) $b['end_at'] > Clock::toSql($this->app->clock->now()) && $this->bookingDeleteBlocker($b)) {
+                throw new HttpError('failed-precondition', "This client has an upcoming paid booking (" . self::bookingNo($b) . "). Cancel or complete it first.");
+            }
+            if ($this->bookingDeleteBlocker($b) === null) {
+                $this->app->checkout->expireOpenSessions((int) $b['id']);
+            }
+        }
+        $result = $this->app->db->transaction(function () use ($find, $id, $email, $u, $a, $r) {
+            $deleted = [];
+            $kept = [];
+            foreach ($find(true) as $b) {
+                if ($this->bookingDeleteBlocker($b) === null) {
+                    $this->purgeBooking($b);
+                    $deleted[] = $b['ref'];
+                } else {
+                    $kept[] = $b['ref'];
+                }
+            }
+            $this->app->db->run('DELETE FROM email_outbox WHERE LOWER(to_email) = ?', [$email]);
+            $this->app->db->run('DELETE FROM users WHERE id = ?', [$id]); // profile, addresses and tokens cascade
+            $this->audit($a, 'client_delete', 'user', (string) $id, ['email' => $u['email'], 'deletedBookings' => $deleted, 'keptBookings' => $kept], $r);
+            return ['deletedBookings' => $deleted, 'keptBookings' => $kept];
+        });
+        return Response::json(['ok' => true] + $result);
+    }
+
     // ------------------------------------------------------------------ reviews
 
     public function reviews(Request $r): Response

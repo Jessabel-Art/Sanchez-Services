@@ -6,9 +6,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/ui/use-toast";
-import { User, Mail, Phone, MapPin, Calendar, Sparkles, ArrowRight } from "lucide-react";
+import { User, Mail, Phone, MapPin, Calendar, Sparkles, ArrowRight, Trash2 } from "lucide-react";
 import { formatPhoneForDisplay } from "@/lib/contactModel";
-import { apiGet, apiPatch } from "@/lib/api";
+import { apiGet, apiPatch, apiDelete } from "@/lib/api";
 import { useApiQuery } from "@/hooks/useApiQuery";
 import { normalizeBooking, fmtDate, fmtTime, formatMoney, statusLabel, formatAddress, isUpcoming, toMillis } from "@/lib/model";
 
@@ -63,9 +63,36 @@ export default function ClientDetailsModal({ client, onClose }) {
     }
   };
 
+  const isClientAccount = (q.data?.client?.role || "client") === "client";
+  const deleteClient = async () => {
+    const who = `${c.name || "this client"}${c.email ? ` (${c.email})` : ""}`;
+    const ok = window.confirm(
+      `Permanently delete ${who}?\n\n` +
+        "This removes their login, profile, saved addresses and any bookings without payments. " +
+        "Bookings with payment records are kept for your books (under their name and email). The client is NOT emailed.\n\n" +
+        "This can't be undone."
+    );
+    if (!ok) return;
+    setSaving(true);
+    try {
+      const r = await apiDelete(`/admin/clients/${client.id}`);
+      const removed = r.deletedBookings?.length || 0;
+      const kept = r.keptBookings?.length || 0;
+      toast({
+        title: "Client deleted",
+        description: `${removed} booking${removed === 1 ? "" : "s"} removed${kept ? `; ${kept} with payment records kept` : ""}.`,
+      });
+      onClose();
+    } catch (e) {
+      toast({ title: "Could not delete", description: e.message, variant: "destructive" });
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <Dialog open={!!client} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-3xl p-0 overflow-hidden">
+      <DialogContent className="max-w-3xl p-0 max-h-[92vh] overflow-y-auto">
         <div className="bg-gradient-to-r from-plum/10 to-gold/10 px-6 pt-6 pb-4">
           <DialogHeader>
             <div className="flex items-start gap-4">
@@ -155,6 +182,11 @@ export default function ClientDetailsModal({ client, onClose }) {
         </div>
 
         <DialogFooter className="px-6 pb-6 flex flex-wrap gap-2">
+          {isClientAccount && q.data && (
+            <Button variant="outline" disabled={saving} className="sm:mr-auto border-rose-300 text-rose-700 hover:bg-rose-50" onClick={deleteClient}>
+              <Trash2 size={14} className="mr-1" aria-hidden="true" /> Delete client
+            </Button>
+          )}
           {!edit ? (
             <Button variant="outline" onClick={() => setEdit(true)}>Edit contact</Button>
           ) : (

@@ -5,11 +5,11 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/use-toast";
-import { AlertTriangle, FileText } from "lucide-react";
+import { AlertTriangle, FileText, Trash2 } from "lucide-react";
 import StatusPill from "./StatusPill";
 import { BookingModal } from "./BookingModal";
 import { RescheduleModal } from "./RescheduleModal";
-import { apiGet, apiPost } from "@/lib/api";
+import { apiGet, apiPost, apiDelete } from "@/lib/api";
 import { useApiQuery } from "@/hooks/useApiQuery";
 import { normalizeBooking, fmtDate, fmtDateTime, formatMoney, paymentStatusLabel, methodLabel, statusLabel, METHOD_LABELS } from "@/lib/model";
 import { openInvoiceWindow } from "@/lib/payments";
@@ -119,6 +119,33 @@ export default function BookingDetailModal({ bookingId, onClose }) {
     const reason = window.prompt("Void this payment entry? It will no longer count toward the balance. Reason:", "Entered by mistake");
     if (reason === null) return;
     run(() => apiPost(`/admin/payments/${p.id}/void`, { reason }), "Payment voided");
+  };
+
+  // Deleting is for test/duplicate bookings. Payment records are never deleted (the server enforces the same rules).
+  const hasPayments = !!b?.payments?.some((p) => p.status === "succeeded");
+  const deleteBlocker = !b
+    ? null
+    : b.status === "pending_payment"
+    ? `Can't delete yet: this booking is waiting for an online deposit${b.holdExpiresAt ? ` until ${fmtDateTime(b.holdExpiresAt)}` : ""}. Try again after that, or cancel it.`
+    : hasPayments
+    ? "This booking has payment records, so it is kept for your books and can't be deleted. Cancel it instead if it won't happen."
+    : null;
+  const deleteBooking = async () => {
+    const ok = window.confirm(
+      `Permanently delete booking #${b.invoiceNumber || bookingId}${b.clientName ? ` for ${b.clientName}` : ""}?\n\n` +
+        "Use this for test or duplicate bookings. The client is NOT emailed; for a real appointment, cancel it instead.\n\nThis can't be undone."
+    );
+    if (!ok) return;
+    setBusy(true);
+    try {
+      await apiDelete(`/admin/bookings/${ref}`);
+      toast({ title: "Booking deleted" });
+      onClose();
+    } catch (e) {
+      toast({ title: "Could not delete", description: e.message, variant: "destructive" });
+    } finally {
+      setBusy(false);
+    }
   };
 
   const invoice = () =>
@@ -302,6 +329,19 @@ export default function BookingDetailModal({ bookingId, onClose }) {
                     </li>
                   ))}
                 </ul>
+              </section>
+
+              <section className="border-t border-plum/10 pt-4">
+                {deleteBlocker ? (
+                  <p className="text-xs text-plum/60">{deleteBlocker}</p>
+                ) : (
+                  <div className="flex flex-wrap items-center gap-3">
+                    <Button size="sm" variant="outline" disabled={busy} className="border-rose-300 text-rose-700 hover:bg-rose-50" onClick={deleteBooking}>
+                      <Trash2 className="h-4 w-4 mr-1" aria-hidden="true" /> Delete booking
+                    </Button>
+                    <p className="text-xs text-plum/60">Permanently removes a test or duplicate booking. Can't be undone.</p>
+                  </div>
+                )}
               </section>
             </div>
           )}

@@ -64,6 +64,7 @@ final class Kernel
         $r->add('POST', '/api/admin/bookings', [$ad, 'createBooking']);
         $r->add('GET', '/api/admin/bookings/{ref}', [$ad, 'booking']);
         $r->add('PATCH', '/api/admin/bookings/{ref}', [$ad, 'updateBooking']);
+        $r->add('DELETE', '/api/admin/bookings/{ref}', [$ad, 'deleteBooking']);
         $r->add('POST', '/api/admin/bookings/{ref}/status', [$ad, 'setStatus']);
         $r->add('POST', '/api/admin/bookings/{ref}/reschedule', [$ad, 'reschedule']);
         $r->add('POST', '/api/admin/bookings/{ref}/payments', [$ad, 'recordPayment']);
@@ -78,6 +79,7 @@ final class Kernel
         $r->add('GET', '/api/admin/clients', [$ad, 'clients']);
         $r->add('GET', '/api/admin/clients/{id}', [$ad, 'client']);
         $r->add('PATCH', '/api/admin/clients/{id}', [$ad, 'updateClient']);
+        $r->add('DELETE', '/api/admin/clients/{id}', [$ad, 'deleteClient']);
         $r->add('GET', '/api/admin/reviews', [$ad, 'reviews']);
         $r->add('POST', '/api/admin/reviews/{id}/{action}', [$ad, 'moderateReview']);
         $r->add('GET', '/api/admin/reports', [$ad, 'reports']);
