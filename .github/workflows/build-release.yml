@@ -1,14 +1,16 @@
 name: Build release package
 
-# Runs on pushes to the migration branch (and manually once merged). Builds the site + PHP app into one downloadable archive (an Actions artifact).
-# It deploys nothing and uses no secrets; the archive contains no configuration values.
+# On every push to main: builds the site + PHP app into one archive and publishes it as the GitHub Release "live-build"
+# (public, because the repository is public). The server downloads it with:
+#   curl -fsSL -o ~/sanchez-release.tar.gz https://github.com/Jessabel-Art/Sanchez-Services/releases/download/live-build/sanchez-release.tar.gz
+# It deploys nothing; the archive contains no configuration values or secrets.
 on:
   workflow_dispatch:
   push:
-    branches: ['claude/dreamy-goldberg-vo1q9w']
+    branches: [main]
 
 permissions:
-  contents: read
+  contents: write   # to update the live-build release
 
 jobs:
   package:
@@ -41,3 +43,11 @@ jobs:
             sanchez-release.tar.gz
             sanchez-release.tar.gz.sha256
           retention-days: 14
+      - name: Publish as the live-build release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view live-build >/dev/null 2>&1 || gh release create live-build --title "Live build" --notes "Latest build of main, for installing on Hostinger. Updated automatically."
+          gh release upload live-build sanchez-release.tar.gz sanchez-release.tar.gz.sha256 --clobber
+          gh release edit live-build --notes "Latest build of main ($GITHUB_SHA), for installing on Hostinger. Updated automatically."

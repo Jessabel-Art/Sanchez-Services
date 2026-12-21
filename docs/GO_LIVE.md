@@ -17,19 +17,20 @@ or the server config file.
    Developers → Webhooks → Add endpoint `https://sanchezproservices.com/api/stripe/webhook` with events
    `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.expired`,
    `charge.refunded` → copy its signing secret (`whsec_…`).
-4. **Upload the newest release** (GitHub → Actions → "Build release package" → newest run → Artifacts), then in
-   PowerShell from the unzipped folder:
-   `scp -P 65002 .\sanchez-release.tar.gz u964192992@212.1.209.149:~/`
-5. **First installer run** (creates the config template; changes nothing else):
-   `ssh -p 65002 u964192992@212.1.209.149 "rm -rf ~/ss-release && mkdir ~/ss-release && tar -xzf ~/sanchez-release.tar.gz -C ~/ss-release && bash ~/ss-release/install.sh --domain sanchezproservices.com --production"`
+4. **Website files** come from Hostinger Git (hPanel → Advanced → Git, branch `deploy`, path `/`), which GitHub
+   rebuilds on every merge to `main`. Click **Deploy** there after a merge (or set up its auto-deployment webhook).
+5. **Install the backend** (first run only creates the config template; nothing else changes):
+   `curl -fsSL -o ~/sanchez-release.tar.gz https://github.com/Jessabel-Art/Sanchez-Services/releases/download/live-build/sanchez-release.tar.gz && rm -rf ~/ss-release && mkdir ~/ss-release && tar -xzf ~/sanchez-release.tar.gz -C ~/ss-release && bash ~/ss-release/install.sh --domain sanchezproservices.com --production`
+   Because public_html is a Hostinger Git checkout, the installer installs only the PHP app (`~/ss-app`) and never
+   touches the website files.
 6. **Fill in the config** over SSH: `nano ~/ss-app/config/config.php` — database, Stripe live key + webhook secret,
    mailbox, and `app.key` (generate with `php -r "echo base64_encode(random_bytes(32)), PHP_EOL;"`).
 
 ## Part B — go live (about 10 minutes)
 
-7. **Second installer run** (same command as step 5). It backs up the current site to `~/ss-backups/`, installs the
-   app, creates the database tables, swaps the website and checks `https://sanchezproservices.com/api/health`.
-   If the check fails it restores the previous site by itself.
+7. **Second installer run** (same command as step 5). It backs up the previous app to `~/ss-backups/`, installs the
+   app, creates the database tables and checks `https://sanchezproservices.com/api/health`; if the check fails it
+   restores the previous app by itself.
 8. **Cron** — hPanel → Advanced → **Cron Jobs** → every 5 minutes:
    `/opt/alt/php82/usr/bin/php /home/u964192992/ss-app/bin/job.php due`
 9. **Owner account** — sign up on the site with the owner email, then over SSH:

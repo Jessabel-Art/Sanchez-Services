@@ -17,7 +17,7 @@
 # It never touches other domains or the database's data beyond schema migrations.
 set -euo pipefail
 
-DOMAIN="" APP_DIR="" DOCROOT="" PRODUCTION=0 ROLLBACK=0 KEEP=10 TO=""
+DOMAIN="" APP_DIR="" DOCROOT="" PRODUCTION=0 ROLLBACK=0 KEEP=10 TO="" APP_ONLY=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --domain) DOMAIN="$2"; shift 2 ;;
@@ -27,6 +27,7 @@ while [ $# -gt 0 ]; do
     --rollback) ROLLBACK=1; shift ;;
     --to) TO="$2"; shift 2 ;;
     --keep-backups) KEEP="$2"; shift 2 ;;
+    --app-only) APP_ONLY=1; shift ;;
     --replace-docroot) shift ;;   # accepted for compatibility; replacing is now always done after checks pass
     *) echo "Unknown option: $1" >&2; exit 2 ;;
   esac
@@ -42,6 +43,9 @@ DOCROOT="${DOCROOT:-$HOME/domains/$DOMAIN/public_html}"
 APP_DIR="${APP_DIR:-$HOME/ss-app-${DOMAIN%%.*}}"
 case "$APP_DIR/" in "$DOCROOT"/*) echo "The app folder must be outside public_html." >&2; exit 1 ;; esac
 CONFIG="$APP_DIR/config/config.php"
+# Hostinger Git deploys the website files (deploy branch) into public_html. Then this script must not touch them:
+# it installs only the PHP app outside public_html; website updates arrive through hPanel → Advanced → Git.
+if [ -d "$DOCROOT/.git" ]; then APP_ONLY=1; fi
 
 # PHP 8.2+ for the command line (Hostinger: /opt/alt/php82/usr/bin/php)
 PHP_BIN="${PHP:-php}"
@@ -60,7 +64,7 @@ restore() {   # $1 = backup dir
   local bk="$1"
   echo "Rolling back to $bk ..." >&2
   if [ -d "$bk/app-previous" ]; then rm -rf "$APP_DIR.failed"; [ -d "$APP_DIR" ] && mv "$APP_DIR" "$APP_DIR.failed"; cp -Rp "$bk/app-previous" "$APP_DIR"; fi
-  if [ -f "$bk/public_html.tar.gz" ]; then
+  if [ "$APP_ONLY" != 1 ] && [ -f "$bk/public_html.tar.gz" ]; then
     find "$DOCROOT" -mindepth 1 -maxdepth 1 ! -name .well-known -exec rm -rf {} +
     tar -xzf "$bk/public_html.tar.gz" -C "$DOCROOT"
   fi
@@ -95,7 +99,7 @@ SS_CONFIG="$CONFIG" "$PHP_BIN" "$SRC/ss-app/bin/migrate.php" --status >/dev/null
 TS="$(date +%Y%m%d-%H%M%S)"
 BK="$HOME/ss-backups/$TS"
 mkdir -p "$BK"; chmod 700 "$HOME/ss-backups" "$BK"
-tar -czf "$BK/public_html.tar.gz" -C "$DOCROOT" .
+[ "$APP_ONLY" = 1 ] || tar -czf "$BK/public_html.tar.gz" -C "$DOCROOT" .
 [ -d "$APP_DIR/src" ] && cp -Rp "$APP_DIR" "$BK/app-previous"
 ls -1d "$HOME"/ss-backups/*/ | sort | tail -n +2 | head -n -"$KEEP" | while read -r old; do rm -rf "$old"; done
 echo "Backup: $BK"
@@ -114,11 +118,20 @@ fi
 rm -rf "$APP_DIR.old"
 
 # 5) Web root + health check (automatic rollback)
-find "$DOCROOT" -mindepth 1 -maxdepth 1 ! -name .well-known -exec rm -rf {} +
-cp -R "$SRC/public_html/." "$DOCROOT/"
-printf "<?php\nreturn %s;\n" "'$APP_DIR'" > "$DOCROOT/api/app-root.php"
-cat "$SRC/COMMIT" > "$DOCROOT/.ss-release" 2>/dev/null || echo "$TS" > "$DOCROOT/.ss-release"
-cp "$DOCROOT/.ss-release" "$DOCROOT/version.txt"   # public: which commit is live
+if [ "$APP_ONLY" = 1 ]; then
+  echo "Website files are managed by Hostinger Git (public_html is a Git checkout): leaving them alone."
+  ROOT_FILE="$DOCROOT/api/app-root.php"
+  if [ ! -f "$ROOT_FILE" ] || ! grep -q "'$APP_DIR'" "$ROOT_FILE"; then
+    echo "WARNING: $ROOT_FILE does not point to $APP_DIR. Deploy the latest 'deploy' branch in hPanel → Advanced → Git." >&2
+  fi
+  cp "$SRC/COMMIT" "$APP_DIR/RELEASE" 2>/dev/null || echo "$TS" > "$APP_DIR/RELEASE"
+else
+  find "$DOCROOT" -mindepth 1 -maxdepth 1 ! -name .well-known -exec rm -rf {} +
+  cp -R "$SRC/public_html/." "$DOCROOT/"
+  printf "<?php\nreturn %s;\n" "'$APP_DIR'" > "$DOCROOT/api/app-root.php"
+  cat "$SRC/COMMIT" > "$DOCROOT/.ss-release" 2>/dev/null || echo "$TS" > "$DOCROOT/.ss-release"
+  cp "$DOCROOT/.ss-release" "$DOCROOT/version.txt"   # public: which commit is live
+fi
 sleep 2
 if ! health; then
   restore "$BK"
@@ -127,7 +140,7 @@ if ! health; then
 fi
 
 echo
-echo "Installed release $(cat "$DOCROOT/.ss-release") on https://$DOMAIN"
+echo "Installed release $(cat "$APP_DIR/RELEASE" 2>/dev/null || cat "$DOCROOT/.ss-release") on https://$DOMAIN"
 echo "  App: $APP_DIR    Web root: $DOCROOT    Backup: $BK"
 echo "  Cron (hPanel → Advanced → Cron Jobs, every 5 minutes):  $PHP_BIN $APP_DIR/bin/job.php due"
 echo "  Status report:  $PHP_BIN $APP_DIR/bin/staging-check.php"
