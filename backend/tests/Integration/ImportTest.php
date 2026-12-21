@@ -256,6 +256,38 @@ final class ImportTest extends IntegrationTestCase
         $this->import(true, ['mergeIntoLive' => true]);
     }
 
+    public function testOldTimestampFormatsAndNoEmailsForImportedHistory(): void
+    {
+        // Bookings some old code saved with timestamps as plain {seconds, nanoseconds} maps; a past 'confirmed'
+        // booking must not trigger a late "your cleaning is complete" email when the cron job completes it.
+        $sec = static fn (string $iso) => ['seconds' => strtotime($iso), 'nanoseconds' => 0];
+        $this->writeExport([
+            'profiles' => ['profiles/o' => ['email' => 'o@example.test', 'role' => 'owner'], 'profiles/c1' => ['email' => 'client1@example.test', 'name' => 'C One']],
+            'bookings' => [
+                'bookings/mapTs' => [
+                    'userId' => 'c1', 'contact' => ['name' => 'C One', 'email' => 'client1@example.test'],
+                    'address' => ['line1' => '1 A St', 'city' => 'Providence', 'state' => 'RI', 'zip' => '02903'],
+                    'serviceSlug' => 'residential-cleaning', 'startAt' => $sec('2026-04-06T13:00:00Z'), 'endAt' => $sec('2026-04-06T15:30:00Z'),
+                    'createdAt' => $sec('2026-04-01T10:00:00Z'), 'dateKey' => '2026-04-06', 'totalPrice' => 114, 'depositAmount' => 50,
+                    'depositPaid' => true, 'depositPaymentIntentId' => 'pi_map_1', 'remainingBalance' => 64, 'status' => 'confirmed',
+                ],
+            ],
+            'blackouts' => ['blackouts/rev' => ['allDay' => '1', 'startAt' => self::ts('2026-08-07T04:00:00Z'), 'endAt' => self::ts('2026-08-02T03:59:59Z')]],
+        ], [['localId' => 'c1', 'email' => 'client1@example.test', 'providerUserInfo' => [['providerId' => 'password']]]]);
+        $r = $this->import(true);
+        $db = static::$app->db;
+        $b = $db->one("SELECT * FROM bookings WHERE ref = 'mapTs'");
+        $this->assertNotNull($b, 'map-style timestamps are understood');
+        $this->assertSame('2026-04-06 13:00:00.000', $b['start_at']);
+        $this->assertSame('2026-04-01 10:00:00.000', $b['created_at']);
+        $this->assertSame(['50.00', 'deposit_paid'], [$b['amount_paid'], $b['payment_status']]);
+        $this->assertStringContainsString('end date is before the start date', $r['skipped']['blackouts'][0]['reason']);
+
+        static::$app->jobs->run('auto-complete');
+        $this->assertSame('completed', $db->scalar("SELECT status FROM bookings WHERE ref = 'mapTs'"));
+        $this->assertSame(0, (int) $db->scalar("SELECT COUNT(*) FROM email_outbox WHERE booking_id = ?", [(int) $b['id']]), 'no late emails to imported clients');
+    }
+
     public function testAssumeCompletedPaidOption(): void
     {
         $this->writeExport(['bookings' => [

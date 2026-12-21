@@ -25,7 +25,15 @@ $rows = static function (string $name) use ($dir): iterable {
         }
     }
 };
-$ts = static fn ($v) => is_array($v) && isset($v['__ts']) ? $v['__ts'] : (is_scalar($v) ? (string) $v : (is_array($v) ? '{…}' : null));
+$ts = static function ($v) {
+    if (is_array($v) && isset($v['__ts'])) {
+        return $v['__ts'];
+    }
+    if (is_array($v) && is_numeric($v['seconds'] ?? $v['_seconds'] ?? null)) {
+        return gmdate('Y-m-d\\TH:i:s\\Z', (int) ($v['seconds'] ?? $v['_seconds'])) . ' (stored as {seconds})';
+    }
+    return is_scalar($v) ? (string) $v : (is_array($v) ? '{' . implode(',', array_keys($v)) . '}' : null);
+};
 $has = static fn (array $d, string $k) => array_key_exists($k, $d) && $d[$k] !== null && $d[$k] !== '';
 
 if (!empty($opts['bookings'])) {
@@ -48,7 +56,7 @@ if (!empty($opts['bookings'])) {
             'service' => $d['serviceName'] ?? $d['serviceSlug'] ?? $d['service'] ?? null,
             'createdAt' => $ts($d['createdAt'] ?? null),
             'updatedAt' => $ts($d['updatedAt'] ?? null),
-            'hasStartAt' => $has($d, 'startAt'), 'hasScheduledAt' => $has($d, 'scheduledAt'),
+            'startAt' => $ts($d['startAt'] ?? null), 'scheduledAt' => $ts($d['scheduledAt'] ?? null),
             'dateKey' => $d['dateKey'] ?? null, 'timeLabel' => $d['timeLabel'] ?? $d['time'] ?? null,
             'money' => $money,
             'depositPaid' => $d['depositPaid'] ?? null,

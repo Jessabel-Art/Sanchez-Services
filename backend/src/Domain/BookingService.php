@@ -564,8 +564,13 @@ final class BookingService
                     return;
                 }
                 $this->repo->update((int) $b['id'], ['status' => 'completed', 'completed_at' => Clock::toSql($this->clock->now())]);
-                $this->repo->history((int) $b['id'], 'completed', 'system', null, []);
-                $this->notify->completed((array) $this->repo->byId((int) $b['id']));
+                // Only fresh completions email the client (thank-you + review invite). Appointments that ended long ago
+                // (imported history, or after server downtime) are completed silently instead of emailing months late.
+                $stale = Clock::fromSql($b['end_at']) < $this->clock->now()->modify('-48 hours');
+                $this->repo->history((int) $b['id'], 'completed', 'system', null, $stale ? ['silent' => 'appointment ended more than 48 hours ago'] : []);
+                if (!$stale) {
+                    $this->notify->completed((array) $this->repo->byId((int) $b['id']));
+                }
                 $n++;
             });
         }

@@ -626,7 +626,11 @@ final class FirestoreImporter
             } else {
                 $s = $this->dt($d['startAt'] ?? null);
                 $e = $this->dt($d['endAt'] ?? null);
-                if (!$s || !$e || $e <= $s) {
+                if ($s && $e && $e <= $s) {
+                    $this->skip('blackouts', $ref, 'end date is before the start date (entered incorrectly' . ($s < $this->app->clock->now() ? '; already in the past' : '') . ')');
+                    continue;
+                }
+                if (!$s || !$e) {
                     $this->skip('blackouts', $ref, 'no usable dates');
                     continue;
                 }
@@ -720,8 +724,14 @@ final class FirestoreImporter
     {
         if (is_array($v) && isset($v['__ts'])) {
             $v = $v['__ts'];
-        } elseif (is_array($v) && isset($v['_seconds'])) {
-            return (new DateTimeImmutable('@' . (int) $v['_seconds']))->setTimezone(new DateTimeZone('UTC'));
+        } elseif (is_array($v) && (is_numeric($v['seconds'] ?? null) || is_numeric($v['_seconds'] ?? null))) {
+            // Timestamps some old code saved as plain maps: {seconds, nanoseconds} or {_seconds, _nanoseconds}
+            $sec = (int) ($v['seconds'] ?? $v['_seconds']);
+            $ms = intdiv((int) ($v['nanoseconds'] ?? $v['_nanoseconds'] ?? 0), 1000000);
+            return (new DateTimeImmutable('@' . $sec))->modify("+{$ms} milliseconds")->setTimezone(new DateTimeZone('UTC'));
+        } elseif (is_int($v) || is_float($v)) {
+            // epoch milliseconds
+            return $v > 0 ? (new DateTimeImmutable('@' . intdiv((int) $v, 1000)))->setTimezone(new DateTimeZone('UTC')) : null;
         }
         if (!is_string($v) || $v === '') {
             return null;
