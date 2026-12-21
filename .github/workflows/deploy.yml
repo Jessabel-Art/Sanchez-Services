@@ -1,8 +1,10 @@
 name: Deploy to live site
 
-# Every merge to main updates https://sanchezproservices.com:
-#   build the site + PHP app → copy to Hostinger over SSH → backend/deploy/hostinger/install.sh, which backs up,
-#   migrates the database, swaps files, checks /api/health and rolls back automatically if the check fails.
+# Every merge to main:
+#   1. rebuilds the deploy branch (web root only: built site + /api front controller + .htaccess), and
+#   2. once PHP_BACKEND_READY=true, installs the full release on Hostinger over SSH with
+#      backend/deploy/hostinger/install.sh (backup, database migrations, file swap, /api/health check,
+#      automatic rollback). The PHP app itself lives outside public_html, so it can only arrive through step 2.
 #
 # One-time setup (Settings → Secrets and variables → Actions):
 #   Secret   HOSTINGER_SSH_KEY     private key whose public half is added in hPanel → Advanced → SSH Access
@@ -17,13 +19,41 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write   # publish-deploy-branch pushes the built site to the deploy branch
 
 concurrency:
   group: live-deploy
   cancel-in-progress: false
 
 jobs:
+  # Always: rebuild the deploy branch (the web root: built site + /api front controller + .htaccess).
+  publish-deploy-branch:
+    runs-on: ubuntu-latest
+    env:
+      SS_APP_ROOT: ${{ vars.SS_APP_ROOT || '/home/u964192992/ss-app' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: Build web root
+        run: |
+          npm ci
+          npm run build
+          mkdir -p dist/api
+          cp backend/public/api/index.php backend/public/api/.htaccess dist/api/
+          printf "<?php\nreturn %s;\n" "'$SS_APP_ROOT'" > dist/api/app-root.php
+          git rev-parse HEAD > dist/version.txt
+          grep -q "RewriteRule ^api/ - \[L\]" dist/.htaccess
+          ! grep -rq "firestore.googleapis.com" dist/assets/
+      - name: Push to deploy branch
+        uses: JamesIves/github-pages-deploy-action@v4
+        with:
+          branch: deploy
+          folder: dist
+          clean: true
+
   waiting-for-backend:
     if: ${{ vars.PHP_BACKEND_READY != 'true' }}
     runs-on: ubuntu-latest
