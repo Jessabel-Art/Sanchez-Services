@@ -126,7 +126,11 @@ async function run({ db, outDir, projectId }) {
   const known = new Set(COLLECTIONS);
   const unknown = (await db.listCollections()).map((c) => c.id).filter((id) => !known.has(id));
   manifest.unknownCollections = unknown;
-  if (unknown.length) console.warn('  WARNING: collections not exported:', unknown.join(', '));
+  // Export them too (read-only), so nothing is left behind; the importer reports them for review.
+  for (const name of unknown) {
+    if (!/^[A-Za-z0-9_]+$/.test(name)) continue;
+    manifest.collections[name] = await exportCollection(db.collection(name), path.join(outDir, `${name}.ndjson`), `${name} (not used by the old site's code)`);
+  }
   fs.writeFileSync(path.join(outDir, 'manifest.json'), JSON.stringify(manifest, null, 2), { mode: 0o600 });
   return manifest;
 }

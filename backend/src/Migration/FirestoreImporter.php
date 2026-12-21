@@ -112,7 +112,10 @@ final class FirestoreImporter
         }
         $manifest = json_decode((string) file_get_contents($manifestPath), true, 512, JSON_THROW_ON_ERROR);
         foreach ((array) ($manifest['unknownCollections'] ?? []) as $c) {
-            $this->warn('export', (string) $c, 'collection exists in Firestore but was not exported or imported; review it before cutover');
+            $exported = isset($manifest['collections'][$c]);
+            $this->warn('export', (string) $c, $exported
+                ? 'collection exported for review but not imported (the old site did not use it); inspect it with bin/inspect-export.php --collection=' . $c
+                : 'collection exists in Firestore but was not exported; re-export with the current export-firestore.cjs');
         }
         $this->report['source']['exportedAt'] = $manifest['exportedAt'] ?? null;
         foreach ((array) ($manifest['collections'] ?? []) as $key => $meta) {
