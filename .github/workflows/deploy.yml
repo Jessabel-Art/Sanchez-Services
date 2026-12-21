@@ -1,59 +1,91 @@
-name: Build & publish deploy branch
+name: Deploy to live site
 
+# Every merge to main updates https://sanchezproservices.com:
+#   build the site + PHP app → copy to Hostinger over SSH → backend/deploy/hostinger/install.sh, which backs up,
+#   migrates the database, swaps files, checks /api/health and rolls back automatically if the check fails.
+#
+# One-time setup (Settings → Secrets and variables → Actions):
+#   Secret   HOSTINGER_SSH_KEY     private key whose public half is added in hPanel → Advanced → SSH Access
+#   Variable HOSTINGER_HOST        212.1.209.149
+#   Variable HOSTINGER_PORT        65002
+#   Variable HOSTINGER_USER        u964192992
+#   Variable PHP_BACKEND_READY     true  (only after ~/ss-app/config/config.php is filled in on the server)
+#   Variable HOSTINGER_KNOWN_HOSTS optional: pinned host key line (otherwise it is fetched with ssh-keyscan)
 on:
   push:
     branches: [ main ]
+  workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: live-deploy
+  cancel-in-progress: false
 
 jobs:
-  # Until the PHP backend is live on Hostinger, merging to main must NOT publish the new site.
-  # This job explains why publishing was skipped (a neutral result, not a failure).
   waiting-for-backend:
     if: ${{ vars.PHP_BACKEND_READY != 'true' }}
     runs-on: ubuntu-latest
     steps:
-      - name: Publishing skipped on purpose
+      - name: Deploy skipped on purpose
         run: |
-          echo "::notice title=Live site not changed::Publishing is paused until the PHP backend is live on Hostinger. When it is, set the repository variable PHP_BACKEND_READY=true (Settings → Secrets and variables → Actions → Variables) and re-run this workflow. See docs/CUTOVER_RUNBOOK.md."
+          echo "::notice title=Live site not changed::Automatic deploys start once the server config exists and the repository variable PHP_BACKEND_READY is 'true'. See docs/GO_LIVE.md."
 
-  build-and-deploy:
+  deploy:
     if: ${{ vars.PHP_BACKEND_READY == 'true' }}
     runs-on: ubuntu-latest
-
-    # Runs only when the repository variable PHP_BACKEND_READY is 'true' (set after the backend,
-    # database and config are live on Hostinger — see docs/CUTOVER_RUNBOOK.md).
-    env:
-      SS_APP_ROOT: ${{ vars.SS_APP_ROOT }}   # absolute path of ss-app on the server, e.g. /home/<user>/ss-app
-
+    environment: production
     steps:
-      - name: Checkout source
-        uses: actions/checkout@v4
-
-      - name: Setup Node
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: pdo_mysql, curl, openssl, mbstring
+          coverage: none
+      - uses: actions/setup-node@v4
         with:
           node-version: 20
           cache: npm
 
-      - name: Install & build
+      - name: Build release
         run: |
           npm ci
-          npm run build
+          bash backend/deploy/build-release.sh /APP_ROOT_SET_BY_INSTALLER release
+          cp backend/deploy/hostinger/install.sh backend/deploy/hostinger/host-check.php release/
+          git rev-parse HEAD > release/COMMIT
+          test ! -f release/ss-app/config/config.php
+          ! grep -rq "firestore.googleapis.com" release/public_html/assets/
+          tar -czf release.tar.gz -C release .
 
-      - name: Add the PHP API front controller to the web root
+      - name: Set up SSH
+        env:
+          KEY: ${{ secrets.HOSTINGER_SSH_KEY }}
+          KNOWN: ${{ vars.HOSTINGER_KNOWN_HOSTS }}
+          HOST: ${{ vars.HOSTINGER_HOST }}
+          PORT: ${{ vars.HOSTINGER_PORT }}
         run: |
-          test -n "$SS_APP_ROOT" || { echo "Set repository variable SS_APP_ROOT" >&2; exit 1; }
-          mkdir -p dist/api
-          cp backend/public/api/index.php backend/public/api/.htaccess dist/api/
-          printf "<?php\nreturn %s;\n" "'$SS_APP_ROOT'" > dist/api/app-root.php
-          test -f dist/.htaccess && grep -q "RewriteRule ^api/ - \[L\]" dist/.htaccess
-          ! grep -rq "firestore.googleapis.com" dist/assets/
+          test -n "$KEY" || { echo "Secret HOSTINGER_SSH_KEY is missing" >&2; exit 1; }
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
+          if [ -n "$KNOWN" ]; then printf '%s\n' "$KNOWN" > ~/.ssh/known_hosts; else ssh-keyscan -p "$PORT" "$HOST" > ~/.ssh/known_hosts 2>/dev/null; fi
+          test -s ~/.ssh/known_hosts
 
-      - name: Push dist to deploy branch
-        uses: JamesIves/github-pages-deploy-action@v4
-        with:
-          branch: deploy       # output branch
-          folder: dist         # built files
-          clean: true
+      - name: Upload and install
+        env:
+          HOST: ${{ vars.HOSTINGER_HOST }}
+          PORT: ${{ vars.HOSTINGER_PORT }}
+          USER: ${{ vars.HOSTINGER_USER }}
+        run: |
+          SHA="$(git rev-parse --short HEAD)"
+          SSH="ssh -i ~/.ssh/deploy_key -p $PORT -o BatchMode=yes $USER@$HOST"
+          $SSH "mkdir -p ~/ss-deploy"
+          scp -i ~/.ssh/deploy_key -P "$PORT" -o BatchMode=yes release.tar.gz "$USER@$HOST:ss-deploy/$SHA.tar.gz"
+          $SSH "set -e; cd ~/ss-deploy; rm -rf $SHA; mkdir $SHA; tar -xzf $SHA.tar.gz -C $SHA; rm $SHA.tar.gz;
+                bash $SHA/install.sh --domain sanchezproservices.com --production;
+                ls -1dt */ | tail -n +4 | xargs -r rm -rf"
+
+      - name: Confirm the live site
+        run: |
+          curl -fsS --max-time 20 https://sanchezproservices.com/api/health | tee /dev/stderr | grep -q '"ok":true'
+          curl -fsS --max-time 20 https://sanchezproservices.com/version.txt | grep -q "$(git rev-parse HEAD)"
