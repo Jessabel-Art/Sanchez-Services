@@ -40,12 +40,14 @@ if (!$user || empty($user['passwordHash']) || empty($user['salt'])) {
     fwrite(STDERR, "No password hash found for that email in the export (Google-only account?).\n");
     exit(1);
 }
-fwrite(STDOUT, 'Password for the test account (hidden): ');
-if (DIRECTORY_SEPARATOR === '/') {
+// Hostinger disables shell_exec for PHP: hide typing only where it is available.
+$canHide = DIRECTORY_SEPARATOR === '/' && function_exists('shell_exec');
+fwrite(STDOUT, $canHide ? 'Password for the test account (hidden): ' : 'Password for the test account (will be visible while typing — clear the screen afterwards): ');
+if ($canHide) {
     shell_exec('stty -echo');
 }
 $password = rtrim((string) fgets(STDIN), "\r\n");
-if (DIRECTORY_SEPARATOR === '/') {
+if ($canHide) {
     shell_exec('stty echo');
 }
 fwrite(STDOUT, "\n");
