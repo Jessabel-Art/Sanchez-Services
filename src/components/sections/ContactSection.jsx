@@ -216,7 +216,8 @@ const ContactSection = () => {
           transition={{ duration: reduceMotion ? 0 : 0.5 }}
           viewport={reduceMotion ? undefined : { once: true }}
         >
-          <h2 className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-bold text-plum">Request a Custom Estimate</h2>
+          <p className="eyebrow">Free estimates</p>
+          <h2 className="text-3xl md:text-4xl font-bold text-plum">Request a Custom Estimate</h2>
           <p className="text-sm sm:text-base md:text-lg text-plum/80 mt-2">Have a unique cleaning need or a commercial property? Let's talk.</p>
           <p className="text-xs sm:text-sm text-plum/60 mt-1">
             We confirm receipt immediately and typically reply within <span className="font-semibold">24 hours</span>.
@@ -472,7 +473,7 @@ const ContactSection = () => {
                   <Clock className="w-5 h-5 sm:w-6 sm:h-6 text-gold" />
                 </div>
                 <div>
-                  <p className="font-semibold text-sm sm:text-base text-plum">Appointment Times</p>
+                  <p className="font-semibold text-sm sm:text-base text-plum">Business Hours</p>
                   {(appointmentHours(rules) || [{ label: "Mon–Fri", value: "9:00 AM – 3:00 PM" }, { label: "Saturday", value: "9:00 AM – 1:00 PM" }]).filter((h) => h.value !== "Closed").map((h) => (
                     <p key={h.label} className="text-xs sm:text-sm text-plum/80">{h.label}: {h.value}</p>
                   ))}

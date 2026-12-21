@@ -84,3 +84,14 @@ export function useStartingPrices(slugs) {
   }, []);
   return prices;
 }
+
+/** Compact one-line business hours, e.g. "Mon–Fri 9 AM – 3 PM · Sat 9 AM – 1 PM". */
+export function businessHoursShort(rules) {
+  const rows = appointmentHours(rules);
+  if (!rows) return "Mon–Fri 9 AM – 3 PM · Sat 9 AM – 1 PM";
+  const short = (v) => v.replace(/:00/g, "");
+  return rows
+    .filter((r) => r.value !== "Closed")
+    .map((r) => `${r.label === "Saturday" ? "Sat" : r.label === "Sunday" ? "Sun" : r.label} ${short(r.value)}`)
+    .join(" · ");
+}

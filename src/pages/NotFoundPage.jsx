@@ -7,7 +7,7 @@ import { Home, CalendarCheck, Phone } from "lucide-react";
 
 export default function NotFoundPage() {
   return (
-    <section className="min-h-[60vh] flex items-center justify-center px-4 py-16 bg-[#FADADD]">
+    <section className="min-h-[60vh] flex items-center justify-center px-4 py-16 bg-[var(--page-bg)]">
       <Helmet>
         <title>Page not found | Sanchez Services</title>
         <meta name="robots" content="noindex" />

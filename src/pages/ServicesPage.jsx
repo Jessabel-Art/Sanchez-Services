@@ -340,7 +340,7 @@ const ServicesPage = () => {
               <CardHeader className="space-y-2">
                 <CardTitle className="text-plum text-xl sm:text-2xl flex items-center gap-2">
                   <MapPin className="w-4 h-4 sm:w-5 sm:h-5 text-gold" aria-hidden="true" />
-                  Service Area & Hours
+                  Service Area &amp; Business Hours
                 </CardTitle>
                 <p className="text-plum/70 text-xs sm:text-sm leading-relaxed">
                   We’re based in <strong>Providence, RI</strong> and proudly serve <strong>all of Rhode Island</strong> and <strong>Massachusetts</strong>.

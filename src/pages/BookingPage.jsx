@@ -426,7 +426,7 @@ const BookingPage = () => {
 
   return (
     <TooltipProvider>
-      <div className="py-12 sm:py-16 md:py-20 px-3 sm:px-4 bg-[#FADADD]">
+      <div className="py-12 sm:py-16 md:py-20 px-3 sm:px-4 bg-[var(--page-bg)]">
         <div className="max-w-6xl mx-auto">
           <motion.div className="text-center mb-8 sm:mb-10 md:mb-12">
             <h1 className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-bold text-plum mb-3 sm:mb-4">

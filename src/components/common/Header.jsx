@@ -2,12 +2,15 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { Menu, X, Phone } from "lucide-react";
+import { Menu, X, Phone, MapPin, Clock } from "lucide-react";
+import { useBusinessRules, businessHoursShort } from "@/hooks/useBusinessRules";
 import { motion, AnimatePresence } from "framer-motion";
-import headerLogo from "@/assets/logo/logo-primary.png";
+// Trimmed, web-sized copy of logo-primary.png (the original has ~30% empty padding and is 2 MB)
+import headerLogo from "@/assets/logo/logo-header.png";
 import { useAdminAuth } from "@/pages/admin/hooks/useAdminAuth";
 
 const Header = () => {
+  const rules = useBusinessRules();
   const [isOpen, setIsOpen] = useState(false);
   const location = useLocation();
   const menuButtonRef = useRef(null);
@@ -95,7 +98,7 @@ const Header = () => {
   }, [isOpen]);
 
   const navLinkClass = ({ isActive }) =>
-    `text-plum hover:text-gold transition-colors duration-300 font-medium pb-1 border-b-2 ${
+    `text-[15px] text-plum/85 hover:text-plum transition-colors duration-200 font-medium py-1 border-b-2 ${
       isActive ? "border-gold" : "border-transparent"
     }`;
 
@@ -114,9 +117,28 @@ const Header = () => {
   };
 
   return (
-    <header className="sticky top-0 z-50 transition-all duration-300 bg-[#FFEFF2]/90 backdrop-blur-lg shadow-md rounded-b-2xl">
+    <header className="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-plum/10 shadow-[0_1px_12px_rgba(88,15,65,0.06)]">
+      {/* Utility bar: contact essentials, desktop only */}
+      <div className="hidden md:block bg-plum text-white/90 text-xs">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-8 flex items-center justify-between">
+          <span className="flex items-center gap-1.5">
+            <MapPin className="h-3.5 w-3.5 text-gold" aria-hidden="true" />
+            Serving all of Rhode Island &amp; Massachusetts
+          </span>
+          <span className="flex items-center gap-5">
+            <span className="flex items-center gap-1.5">
+              <Clock className="h-3.5 w-3.5 text-gold" aria-hidden="true" />
+              Business hours: {businessHoursShort(rules)}
+            </span>
+            <a href="tel:+14016586708" className="flex items-center gap-1.5 font-semibold text-white hover:text-gold">
+              <Phone className="h-3.5 w-3.5 text-gold" aria-hidden="true" />
+              (401) 658-6708
+            </a>
+          </span>
+        </div>
+      </div>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-16 sm:h-20">
+        <div className="flex items-center justify-between h-[4.5rem] sm:h-20">
           {/* Left: Brand */}
           <Link
             to="/"
@@ -126,15 +148,15 @@ const Header = () => {
             <img
               src={headerLogo}
               alt="Sanchez Services"
-              className="h-14 sm:h-16 md:h-[4.5rem] lg:h-[5.5rem] xl:h-24 w-auto shrink-0"
-              width={256}
-              height={64}
+              className="h-11 sm:h-12 md:h-[3.75rem] w-auto shrink-0"
+              width={303}
+              height={240}
               loading="eager"
             />
           </Link>
 
           {/* Right: Navigation + CTA */}
-          <div className="hidden md:flex items-center space-x-8">
+          <nav aria-label="Main" className="hidden md:flex items-center gap-8">
             <NavLink to="/" className={navLinkClass}>
               Home
             </NavLink>
@@ -152,14 +174,22 @@ const Header = () => {
               </NavLink>
             )}
 
-            {/* CTA → Client Portal */}
-            <Button
-              asChild
-              className="bg-gold hover:bg-gold/90 text-white rounded-full px-5 py-2 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-gold/60"
-            >
-              <Link to="/portal">My Account</Link>
-            </Button>
-          </div>
+            <div className="flex items-center gap-3 pl-2">
+              <Button
+                asChild
+                variant="outline"
+                className="rounded-full border-plum/25 text-plum hover:bg-plum/5 px-5"
+              >
+                <Link to="/portal">My Account</Link>
+              </Button>
+              <Button
+                asChild
+                className="bg-gold hover:bg-gold/90 text-white rounded-full px-5 shadow-sm focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-gold/60"
+              >
+                <Link to="/book">Book Now</Link>
+              </Button>
+            </div>
+          </nav>
 
           {/* Mobile actions (call + menu) */}
           <div className="md:hidden flex items-center gap-2">
@@ -201,7 +231,7 @@ const Header = () => {
             initial="closed"
             animate="open"
             exit="closed"
-            className="md:hidden absolute top-full left-0 w-full bg-[#FFEFF2]/95 backdrop-blur-lg shadow-xl rounded-b-2xl"
+            className="md:hidden absolute top-full left-0 w-full bg-white/98 backdrop-blur-lg shadow-xl border-b border-plum/10"
           >
             <div className="flex flex-col items-center space-y-4 py-8">
               <h2 id="mobile-menu-title" className="sr-only">

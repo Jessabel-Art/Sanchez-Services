@@ -24,7 +24,7 @@ export default function VerifyEmailPage() {
   }, [token, verifyEmail]);
 
   return (
-    <div className="min-h-[70vh] flex items-center justify-center px-3 sm:px-4 py-12 md:py-20 bg-[#FADADD]">
+    <div className="min-h-[70vh] flex items-center justify-center px-3 sm:px-4 py-12 md:py-20 bg-[var(--page-bg)]">
       <Card className="w-full max-w-md shadow-md border-plum/10 bg-white">
         <CardHeader className="text-center">
           <CardTitle className="text-2xl font-bold text-plum">Confirm your email</CardTitle>

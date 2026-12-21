@@ -20,36 +20,36 @@ const img = (file) =>
 const REVIEWS = [
   {
     id: 'r1',
-    name: 'Client via SMS',
+    name: 'Verified client',
     rating: 5,
-    source: 'Text message',
+    source: 'Shared by text message',
     body:
       "Good morning Sterling. I just want to say how happy I am I found you. Having you do your work makes me free to do other things I need to get done and I'm very grateful for that. It felt so nice after working all day in the yard to walk into a fresh and clean space. Thank you for your service, I appreciate you like you wouldn't believe.",
     screenshot: img('review-1.jpg'),
   },
   {
     id: 'r2',
-    name: 'Client via SMS',
+    name: 'Verified client',
     rating: 5,
-    source: 'Text message',
+    source: 'Shared by text message',
     body:
       'Hey Sterling – Thank you for such a wonderful day. You and Brenda make me smile. My home is so clean & organized because of you. I am so very happy with everything! Let me know when you can come back to finish the basement. xoxo',
     screenshot: img('review-2.jpg'),
   },
   {
     id: 'r3',
-    name: 'Client via SMS',
+    name: 'Verified client',
     rating: 5,
-    source: 'Text message',
+    source: 'Shared by text message',
     body:
       "Good morning Sterling! It's so good to have you back. My house looks tremendous! I appreciate you taking extra time and care — it means a lot. I will buy that cleaner and hopefully it will work. Again, cannot thank you enough. Tell Brenda I missed her organizing too!",
     screenshot: img('review-3.jpg'),
   },
   {
     id: 'r4',
-    name: 'Client via SMS',
+    name: 'Verified client',
     rating: 5,
-    source: 'Text message',
+    source: 'Shared by text message',
     body:
       "The house looks excellent. Thank you so much. You guys do a great job. See you next month. Have a wonderful weekend.",
     screenshot: img('review-4.jpg'),
@@ -65,9 +65,9 @@ const REVIEWS = [
   },
   {
     id: 'r6',
-    name: 'Client via SMS',
+    name: 'Verified client',
     rating: 5,
-    source: 'Text message',
+    source: 'Shared by text message',
     body:
       'You have made my downstairs into what it looked like when we first moved in. You did a fabulous job and I hope I can contact you again. The bathroom looks brand new! Thanks a million!!!!',
     screenshot: img('review-6.jpg'),
@@ -80,7 +80,7 @@ export default function Testimonials() {
   const reduceMotion = useReducedMotion();
 
   return (
-    <section className="py-12 sm:py-16 md:py-20 px-3 sm:px-4 bg-white">
+    <section className="py-12 sm:py-16 md:py-20 px-3 sm:px-4 bg-[var(--band-bg)]">
       <div className="max-w-6xl mx-auto">
         {/* Heading */}
         <motion.div
@@ -90,7 +90,8 @@ export default function Testimonials() {
           transition={{ duration: reduceMotion ? 0 : 0.6 }}
           viewport={reduceMotion ? undefined : { once: true }}
         >
-          <h2 className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-bold text-plum mb-2 sm:mb-3">
+          <p className="eyebrow">Client reviews</p>
+          <h2 className="text-3xl md:text-4xl font-bold text-plum mb-2 sm:mb-3">
             What Our Clients Say
           </h2>
           <p className="text-sm sm:text-base md:text-lg text-plum/80 max-w-2xl mx-auto">

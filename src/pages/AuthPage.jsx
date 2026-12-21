@@ -129,7 +129,7 @@ export default function AuthPage() {
   };
 
   return (
-    <div className="relative min-h-[90vh] flex items-center justify-center px-3 sm:px-4 py-12 md:py-20 bg-[#FADADD]">
+    <div className="relative min-h-[90vh] flex items-center justify-center px-3 sm:px-4 py-12 md:py-20 bg-[var(--page-bg)]">
       <motion.div
         className="relative z-10 w-full max-w-md"
         initial={{ opacity: 0, y: -20 }}
